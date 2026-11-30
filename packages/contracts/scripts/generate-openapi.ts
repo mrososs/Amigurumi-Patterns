@@ -99,6 +99,20 @@ function operation(route: RouteDef): Json {
       ? { description: text, content: { 'application/json': { schema: ref(schema) } } }
       : { description: text };
   }
+  if (route.raw?.response) {
+    const ok = Object.keys(route.responses).find((k) => k.startsWith('2'));
+    if (ok) {
+      responses[ok] = {
+        description: route.raw.response.description,
+        content: Object.fromEntries(
+          route.raw.response.contentTypes.map((t) => [
+            t,
+            { schema: { type: 'string', format: 'binary' } },
+          ]),
+        ),
+      };
+    }
+  }
   const defaults: number[] = [400, 429];
   if (route.auth.kind !== 'public') defaults.push(401, 403);
   for (const status of defaults) {
@@ -116,6 +130,20 @@ function operation(route: RouteDef): Json {
     ...(route.auth.kind === 'admin' ? { 'x-roles': [...route.auth.roles] } : {}),
     security: security(route),
     ...(params.length ? { parameters: params } : {}),
+    ...(route.raw?.request
+      ? {
+          requestBody: {
+            required: true,
+            description: route.raw.request.description,
+            content: Object.fromEntries(
+              route.raw.request.contentTypes.map((t) => [
+                t,
+                { schema: { type: 'string', format: 'binary' } },
+              ]),
+            ),
+          },
+        }
+      : {}),
     ...(route.body
       ? {
           requestBody: {
