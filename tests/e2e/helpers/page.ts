@@ -53,7 +53,9 @@ export async function expectNoHorizontalOverflow(page: Page, label = 'page'): Pr
           scrollParent = scrollParent.parentElement;
         }
         if (!contained && style.position !== 'fixed' && offenders.length < 5) {
-          offenders.push(`${el.tagName.toLowerCase()}.${(el.getAttribute('class') ?? '').slice(0, 40)}`);
+          offenders.push(
+            `${el.tagName.toLowerCase()}.${(el.getAttribute('class') ?? '').slice(0, 40)}`,
+          );
         }
       }
     }
@@ -72,4 +74,33 @@ export async function expectDirection(page: Page, locale: Locale): Promise<void>
 export async function settle(page: Page): Promise<void> {
   await page.evaluate(() => document.fonts.ready);
   await page.waitForLoadState('networkidle');
+}
+
+/**
+ * In-app navigation that keeps the in-memory session (a full page load would sign out in mock mode).
+ * Works with vue-router's history listener.
+ */
+export async function spaGoto(page: Page, path: string): Promise<void> {
+  await page.evaluate((target) => {
+    window.history.pushState({}, '', target);
+    window.dispatchEvent(new PopStateEvent('popstate', { state: {} }));
+  }, path);
+  await page.waitForURL(
+    (url) => url.pathname + url.search === path || url.pathname === path.split('?')[0],
+  );
+  await settle(page);
+}
+
+/** Saves a screenshot to tests/e2e/screenshots/<project>/<name>.png for visual inspection. */
+export async function shot(
+  page: Page,
+  testInfo: TestInfo,
+  name: string,
+  fullPage = false,
+): Promise<void> {
+  await page.screenshot({
+    path: `screenshots/${testInfo.project.name}/${name}.png`,
+    fullPage,
+    animations: 'disabled',
+  });
 }

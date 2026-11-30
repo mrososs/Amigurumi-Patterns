@@ -96,7 +96,8 @@ const cover = computed(() =>
 .ag-libcard__title {
   font-size: 14.5px;
   font-weight: 700;
-  line-height: 1.3;
+  line-height: var(--ag-title-lh);
+  padding-block: 0.1em;
   display: -webkit-box;
   -webkit-line-clamp: 2;
   line-clamp: 2;

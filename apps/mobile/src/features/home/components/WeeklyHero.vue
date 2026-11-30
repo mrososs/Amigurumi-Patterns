@@ -89,7 +89,11 @@ const cover = computed(() => coverProps(props.pattern.cover, locale.value, props
   font-family: var(--ag-font-display);
   font-size: 19px;
   font-weight: 600;
-  line-height: 1.25;
+  /* locale line height (1.5 in Arabic) + padding so hamza and dots are not clipped by the line clamp */
+  line-height: var(--ag-h2-lh);
+  padding-block: 0.12em;
+  /* never let the flex column squeeze the clamped box below its text height */
+  flex: none;
   color: var(--ag-ink);
 }
 .mb-hero__meta {

@@ -92,7 +92,8 @@ const titleDir = computed(() => (props.pattern.locale === 'ar' ? 'rtl' : 'ltr'))
   margin: 8px 0 0;
   font-size: 14px;
   font-weight: 700;
-  line-height: 1.3;
+  line-height: var(--ag-title-lh);
+  padding-block: 0.1em;
   color: var(--ag-ink);
   text-align: start;
 }
