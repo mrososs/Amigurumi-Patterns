@@ -69,6 +69,8 @@ export const MediaListQuerySchema = z.strictObject({
   pageSize: z.coerce.number().int().min(1).max(100).default(24),
   search: z.string().max(100).optional(),
   license: LicenseStatusSchema.optional(),
+  /** `true` lists only assets no pattern or category uses (candidates for clean-up). */
+  unused: z.enum(['true']).optional(),
 });
 
 /** Step 1 of an upload: ask for a one-time upload target. Maximum 10 MB. */

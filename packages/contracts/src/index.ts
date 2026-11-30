@@ -8,4 +8,5 @@ export * from './pattern.ts';
 export * from './library.ts';
 export * from './engagement.ts';
 export * from './env.ts';
+export * from './settings.ts';
 export * from './routes.ts';
