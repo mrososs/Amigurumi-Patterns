@@ -4870,134 +4870,6 @@ components:
             - active
             - disabled
       additionalProperties: false
-    Category:
-      type: object
-      properties:
-        id:
-          type: string
-          format: uuid
-        slug:
-          type: string
-          minLength: 1
-          maxLength: 120
-          pattern: ^[\p{L}\p{N}]+(?:-[\p{L}\p{N}]+)*$
-        name:
-          $ref: "#/components/schemas/LocalizedText"
-        description:
-          anyOf:
-            - type: object
-              properties:
-                ar:
-                  type: string
-                  maxLength: 400
-                en:
-                  type: string
-                  maxLength: 400
-              required:
-                - ar
-                - en
-              additionalProperties: false
-            - type: "null"
-        coverMediaId:
-          anyOf:
-            - type: string
-              format: uuid
-            - type: "null"
-        sortOrder:
-          type: integer
-          minimum: 0
-          maximum: 9007199254740991
-        patternCount:
-          type: integer
-          minimum: 0
-          maximum: 9007199254740991
-      required:
-        - id
-        - slug
-        - name
-        - description
-        - coverMediaId
-        - sortOrder
-        - patternCount
-      additionalProperties: false
-    CategoryInput:
-      type: object
-      properties:
-        slug:
-          type: string
-          minLength: 1
-          maxLength: 120
-          pattern: ^[\p{L}\p{N}]+(?:-[\p{L}\p{N}]+)*$
-        name:
-          $ref: "#/components/schemas/LocalizedText"
-        description:
-          anyOf:
-            - type: object
-              properties:
-                ar:
-                  type: string
-                  maxLength: 400
-                en:
-                  type: string
-                  maxLength: 400
-              required:
-                - ar
-                - en
-              additionalProperties: false
-            - type: "null"
-        coverMediaId:
-          anyOf:
-            - type: string
-              format: uuid
-            - type: "null"
-        sortOrder:
-          type: integer
-          minimum: 0
-          maximum: 9007199254740991
-      required:
-        - slug
-        - name
-        - description
-        - coverMediaId
-        - sortOrder
-      additionalProperties: false
-    Tag:
-      type: object
-      properties:
-        id:
-          type: string
-          format: uuid
-        slug:
-          type: string
-          minLength: 1
-          maxLength: 120
-          pattern: ^[\p{L}\p{N}]+(?:-[\p{L}\p{N}]+)*$
-        name:
-          $ref: "#/components/schemas/LocalizedText"
-        patternCount:
-          type: integer
-          minimum: 0
-          maximum: 9007199254740991
-      required:
-        - id
-        - slug
-        - name
-        - patternCount
-      additionalProperties: false
-    TagInput:
-      type: object
-      properties:
-        slug:
-          type: string
-          minLength: 1
-          maxLength: 120
-          pattern: ^[\p{L}\p{N}]+(?:-[\p{L}\p{N}]+)*$
-        name:
-          $ref: "#/components/schemas/LocalizedText"
-      required:
-        - slug
-        - name
-      additionalProperties: false
     MediaRef:
       type: object
       properties:
@@ -5036,6 +4908,13 @@ components:
             - type: "null"
         altText:
           $ref: "#/components/schemas/PartialLocalizedText"
+        licenseStatus:
+          type: string
+          enum:
+            - confirmed
+            - pending-confirmation
+            - licence-check
+            - blocked
       required:
         - id
         - width
@@ -5257,6 +5136,138 @@ components:
         licenseNotes:
           type: string
           maxLength: 500
+      additionalProperties: false
+    Category:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        slug:
+          type: string
+          minLength: 1
+          maxLength: 120
+          pattern: ^[\p{L}\p{N}]+(?:-[\p{L}\p{N}]+)*$
+        name:
+          $ref: "#/components/schemas/LocalizedText"
+        description:
+          anyOf:
+            - type: object
+              properties:
+                ar:
+                  type: string
+                  maxLength: 400
+                en:
+                  type: string
+                  maxLength: 400
+              required:
+                - ar
+                - en
+              additionalProperties: false
+            - type: "null"
+        coverMediaId:
+          anyOf:
+            - type: string
+              format: uuid
+            - type: "null"
+        cover:
+          anyOf:
+            - $ref: "#/components/schemas/MediaRef"
+            - type: "null"
+        sortOrder:
+          type: integer
+          minimum: 0
+          maximum: 9007199254740991
+        patternCount:
+          type: integer
+          minimum: 0
+          maximum: 9007199254740991
+      required:
+        - id
+        - slug
+        - name
+        - description
+        - coverMediaId
+        - sortOrder
+        - patternCount
+      additionalProperties: false
+    CategoryInput:
+      type: object
+      properties:
+        slug:
+          type: string
+          minLength: 1
+          maxLength: 120
+          pattern: ^[\p{L}\p{N}]+(?:-[\p{L}\p{N}]+)*$
+        name:
+          $ref: "#/components/schemas/LocalizedText"
+        description:
+          anyOf:
+            - type: object
+              properties:
+                ar:
+                  type: string
+                  maxLength: 400
+                en:
+                  type: string
+                  maxLength: 400
+              required:
+                - ar
+                - en
+              additionalProperties: false
+            - type: "null"
+        coverMediaId:
+          anyOf:
+            - type: string
+              format: uuid
+            - type: "null"
+        sortOrder:
+          type: integer
+          minimum: 0
+          maximum: 9007199254740991
+      required:
+        - slug
+        - name
+        - description
+        - coverMediaId
+        - sortOrder
+      additionalProperties: false
+    Tag:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        slug:
+          type: string
+          minLength: 1
+          maxLength: 120
+          pattern: ^[\p{L}\p{N}]+(?:-[\p{L}\p{N}]+)*$
+        name:
+          $ref: "#/components/schemas/LocalizedText"
+        patternCount:
+          type: integer
+          minimum: 0
+          maximum: 9007199254740991
+      required:
+        - id
+        - slug
+        - name
+        - patternCount
+      additionalProperties: false
+    TagInput:
+      type: object
+      properties:
+        slug:
+          type: string
+          minLength: 1
+          maxLength: 120
+          pattern: ^[\p{L}\p{N}]+(?:-[\p{L}\p{N}]+)*$
+        name:
+          $ref: "#/components/schemas/LocalizedText"
+      required:
+        - slug
+        - name
       additionalProperties: false
     PatternSummary:
       type: object
@@ -5498,6 +5509,8 @@ components:
             format: uuid
           additionalProperties:
             $ref: "#/components/schemas/MediaRef"
+        favorited:
+          type: boolean
       required:
         - id
         - slug
