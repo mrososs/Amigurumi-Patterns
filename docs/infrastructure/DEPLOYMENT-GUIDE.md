@@ -43,6 +43,7 @@ cd apps/api
 wrangler secret put JWT_SIGNING_KEY --env staging
 wrangler secret put ADMIN_SESSION_PEPPER --env staging
 wrangler secret put BETTER_AUTH_SECRET --env staging
+wrangler secret put PASSWORD_PEPPER --env staging   # NEW, required: the Worker refuses to start without it outside local
 ```
 
 Rotating `JWT_SIGNING_KEY` signs every reader out (access tokens fail, refresh tokens continue to work). Rotating `ADMIN_SESSION_PEPPER` signs every administrator out.
@@ -55,12 +56,20 @@ pnpm --filter @amigurumi/api exec tsx scripts/seed-statements.ts > seed.json
 #   apply seed.json's statements with `wrangler d1 execute amigurumi-db-staging --env staging --remote --command "..."`
 #   (one statement per call) or via the connector; delete seed.json afterwards.
 
-# first administrator, with a password only you know
-$env:ADMIN_PASSWORD = Read-Host "Admin password (12+ chars)"
-pnpm --filter @amigurumi/api exec tsx scripts/create-admin-sql.ts you@example.com "Your Name" owner
-#   run the printed INSERT with wrangler d1 execute ... --remote --command "<sql>"
-Remove-Item Env:ADMIN_PASSWORD
+# first administrator: interactive, hidden password (see docs/backend/AUTHENTICATION.md)
+pnpm --filter @amigurumi/api admin:bootstrap -- --staging
 ```
+
+## Deploying the update (contract updates 1 and 2)
+
+Deploy only from your own shell, authenticated with `wrangler login` (never paste a token into a chat or a file). Order matters:
+
+1. Contract PRs merged and the **clients that accept the new optional fields** shipped first (strict response schemas; see `CONTRACT-CHANGELOG.md`, "Deployment order").
+2. Take a Time Travel bookmark, then apply migration `0001`: `wrangler d1 migrations apply amigurumi-db-staging --env staging --remote`.
+3. `wrangler secret put PASSWORD_PEPPER --env staging` (random, 32+ characters, independent of every other secret).
+4. Set `ADMIN_ALLOWED_ORIGINS` (dashboard origin) in `wrangler.jsonc`; keep `RATE_LIMIT_MULTIPLIER=5` and `EMAIL_MODE=outbox`; leave `EMAIL_DELIVERY_ENABLED` and `PUSH_DELIVERY_ENABLED` off.
+5. `pnpm --filter @amigurumi/api deploy:staging`, then `pnpm --filter @amigurumi/api admin:bootstrap -- --staging`, then the smoke test.
+6. Deploy the admin proxy (`infrastructure/cloudflare/admin-proxy`) after building the dashboard, and add its URL to `ADMIN_ALLOWED_ORIGINS`.
 
 ## Smoke test after deploy
 
@@ -71,7 +80,7 @@ node apps/api/scripts/smoke-staging.mjs https://amigurumi-api-staging.amigurumi-
 # optional admin checks: set SMOKE_ADMIN_EMAIL and SMOKE_ADMIN_PASSWORD in the environment first
 ```
 
-It refuses any URL that is not `https://amigurumi-api-staging.<subdomain>.workers.dev`. Last run: 47/47 passed. Also watch `wrangler tail --env staging` for 1102 (CPU) errors. On Windows use Node (the script) or a browser: `curl` fails the TLS handshake to workers.dev on some machines.
+It refuses any URL that is not `https://amigurumi-api-staging.<subdomain>.workers.dev`. The last live run (before update 2) passed 65/65. The script never clears rate-limit records: it uses fresh random accounts and staging scales per-IP limits with `RATE_LIMIT_MULTIPLIER`; update-2 checks run only when the deployed Worker contains them. Also watch `wrangler tail --env staging` for 1102 (CPU) errors. On Windows use Node (the script) or a browser: `curl` fails the TLS handshake to workers.dev on some machines.
 
 ## Rollback
 

@@ -50,3 +50,7 @@ The command prints the previous bookmark so the restore itself can be undone.
 ## Recovery drills
 
 Do once before production: restore staging to a bookmark, check row counts and a catalogue request, then undo the restore using the printed previous bookmark.
+
+## Drill result and a restore caveat (2026-12-01)
+
+`pnpm --filter @amigurumi/api backup:drill` exports the local database, imports it into an empty one and compares every table: 35/35 restored with identical row counts. **`wrangler d1 export` output cannot be imported as is**: it lists tables alphabetically, so child rows (`accounts`) arrive before their parent table (`users`) exists and SQLite refuses them. Run the export through `node apps/api/scripts/lib/dump-order.mjs backup.sql backup.restorable.sql` (schema first, rows after) before importing into an empty database. Time Travel restores are not affected. The drill has not yet been run against staging; see `STAGING-RELIABILITY.md`.

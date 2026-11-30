@@ -15,11 +15,11 @@ Limits: 10 MB per image, JPEG/PNG/WebP only, 2 MB for reader avatars. A `pending
 
 Lossless: the pixel data is never re-encoded, so there is no quality loss and no CPU cost beyond a header walk.
 
-| Format | Kept                                                                                      | Removed                                                                                |
-| ------ | ----------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------- |
-| JPEG   | JFIF, quantisation/Huffman tables, frame, scan, Adobe, ICC profile, **orientation only** | all EXIF (GPS, camera, timestamps), XMP, IPTC, comments, thumbnails, maker notes       |
-| PNG    | critical chunks, palette/transparency, gamma, colour profile                              | `tEXt`, `zTXt`, `iTXt`, `eXIf`, `tIME`, anything not on the allow-list                 |
-| WebP   | image data, `ICCP`, `ALPH`, animation chunks                                              | `EXIF`, `XMP ` chunks (the `VP8X` flags are cleared accordingly)                       |
+| Format | Kept                                                                                     | Removed                                                                          |
+| ------ | ---------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------- |
+| JPEG   | JFIF, quantisation/Huffman tables, frame, scan, Adobe, ICC profile, **orientation only** | all EXIF (GPS, camera, timestamps), XMP, IPTC, comments, thumbnails, maker notes |
+| PNG    | critical chunks, palette/transparency, gamma, colour profile                             | `tEXt`, `zTXt`, `iTXt`, `eXIf`, `tIME`, anything not on the allow-list           |
+| WebP   | image data, `ICCP`, `ALPH`, animation chunks                                             | `EXIF`, `XMP ` chunks (the `VP8X` flags are cleared accordingly)                 |
 
 A file that cannot be parsed is rejected (`400`), never stored as is. Orientation is preserved as a minimal EXIF segment so phones' portrait photos do not turn sideways. Tests plant a GPS block and a secret string in a JPEG, a PNG and a WebP and assert neither appears in the stored object.
 
@@ -27,11 +27,11 @@ A file that cannot be parsed is rejected (`400`), never stored as is. Orientatio
 
 `GET /media/{id}` serves the bytes:
 
-| Asset state                             | `Cache-Control`                | Who can read                                         |
-| --------------------------------------- | ------------------------------ | ---------------------------------------------------- |
-| used by at least one **published** pattern | `public, no-cache` + `ETag`    | everyone; every use revalidates (`If-None-Match` → `304`) |
-| not published (draft, unused, pending)  | `private, no-store`            | administrators only (cookie); `Vary: Cookie`         |
-| reader avatar                           | `private, no-store`            | the owner only                                       |
+| Asset state                                            | `Cache-Control`             | Who can read                                              |
+| ------------------------------------------------------ | --------------------------- | --------------------------------------------------------- |
+| used by a **published** pattern or as a category cover | `public, no-cache` + `ETag` | everyone; every use revalidates (`If-None-Match` → `304`) |
+| not published (draft, unused, pending)                 | `private, no-store`         | administrators only (cookie); `Vary: Cookie`              |
+| reader avatar                                          | `private, no-store`         | the owner only                                            |
 
 `no-cache` (not `max-age`) is deliberate: caches may store the bytes but must ask the Worker before reuse, and the Worker re-checks publication on every revalidation. **Unpublishing therefore takes effect immediately**, with no CDN purge to forget. The cost is a cheap conditional request per image instead of a download; `304` answers carry no body.
 
@@ -47,12 +47,12 @@ Draft media can never be served from a public cache: only assets that are curren
 
 Today every asset has one variant (the original, metadata stripped). Options evaluated, all without a new paid service:
 
-| Option                                                                  | Cost                              | Verdict                                                                                                                                                                  |
-| ----------------------------------------------------------------------- | --------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| **Client-side resize before upload** (dashboard produces 480/960 px WebP) | free, runs in the editor's browser | **Recommended now.** The upload API already accepts several assets per image; the dashboard uploads the variants and the contract's `variants[]` lists them (`width` + `url`). No Worker CPU involved. |
-| Cloudflare Images / Image Resizing                                      | paid add-on                       | not activated (no paid services without approval). Easy to add later behind the same `variants[]` shape.                                                                |
-| Resize inside the Worker (WASM codec)                                   | free, but 10 ms CPU on Workers Free | rejected for Free; possible on Paid with a bundled codec.                                                                                                              |
-| `cf.image` via `fetch` on a custom zone                                 | needs a zone and the paid feature | not available on `workers.dev`.                                                                                                                                          |
+| Option                                                                    | Cost                                | Verdict                                                                                                                                                                                                |
+| ------------------------------------------------------------------------- | ----------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| **Client-side resize before upload** (dashboard produces 480/960 px WebP) | free, runs in the editor's browser  | **Recommended now.** The upload API already accepts several assets per image; the dashboard uploads the variants and the contract's `variants[]` lists them (`width` + `url`). No Worker CPU involved. |
+| Cloudflare Images / Image Resizing                                        | paid add-on                         | not activated (no paid services without approval). Easy to add later behind the same `variants[]` shape.                                                                                               |
+| Resize inside the Worker (WASM codec)                                     | free, but 10 ms CPU on Workers Free | rejected for Free; possible on Paid with a bundled codec.                                                                                                                                              |
+| `cf.image` via `fetch` on a custom zone                                   | needs a zone and the paid feature   | not available on `workers.dev`.                                                                                                                                                                        |
 
 The frontend can already render the response unchanged: `variants` is an array and the mobile app picks the best width.
 

@@ -25,7 +25,7 @@ const ConfigSchema = z
     resendApiKey: z.string().optional(),
     pushDeliveryEnabled: z.boolean(),
     fcmServiceAccount: z.string().optional(),
-    pushTokenKey: z.string().optional(),
+    pushTokenKey: z.string().min(32).optional(),
   })
   .superRefine((c, ctx) => {
     const bad = (path: string, message: string) => {
