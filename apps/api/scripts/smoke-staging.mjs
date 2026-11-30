@@ -291,6 +291,191 @@ if (process.env.SMOKE_ADMIN_EMAIL && process.env.SMOKE_ADMIN_PASSWORD) {
       headers: { origin: 'http://localhost:4200' },
     });
     check('admin mutation without CSRF header → 403', mutate.status === 403);
+    // ── Media (R2): upload, verification, access control, withdrawal, deletion ──
+    const adminH = { 'x-amigurumi-client': 'admin', origin: 'http://localhost:4200' };
+    const png = Uint8Array.from(
+      Buffer.from(
+        'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==',
+        'base64',
+      ),
+    );
+    const target = await call('/api/v1/admin/media/uploads', {
+      method: 'POST',
+      cookie,
+      headers: adminH,
+      json: { fileName: '../../smoke.png', mimeType: 'image/png', bytes: png.byteLength },
+    });
+    check(
+      'media upload target issued (R2 enabled)',
+      target.status === 201,
+      `status ${target.status} ${JSON.stringify(target.body?.error ?? '')}`,
+    );
+    if (target.status === 201) {
+      const put = (url, bytes, type = 'image/png') =>
+        fetch(url, { method: 'PUT', headers: { 'content-type': type }, body: bytes });
+      const fake = await put(target.body.uploadUrl, new Uint8Array(png.byteLength).fill(0x20));
+      check('fake image bytes rejected at upload', fake.status === 400, `status ${fake.status}`);
+      const wrongType = await put(target.body.uploadUrl, png, 'image/jpeg');
+      check(
+        'wrong content-type rejected (415)',
+        wrongType.status === 415,
+        `status ${wrongType.status}`,
+      );
+      const forged = await put(
+        target.body.uploadUrl.replace(/signature=[0-9a-f]+/, 'signature=' + '0'.repeat(64)),
+        png,
+      );
+      check(
+        'forged upload signature rejected (403)',
+        forged.status === 403,
+        `status ${forged.status}`,
+      );
+      const good = await put(target.body.uploadUrl, png);
+      check('valid PNG uploaded to R2', good.status === 200, `status ${good.status}`);
+      const done = await call(`/api/v1/admin/media/${target.body.mediaId}/complete`, {
+        method: 'POST',
+        cookie,
+        headers: adminH,
+        json: {
+          altText: { en: 'Smoke image' },
+          licenseStatus: 'confirmed',
+          licenseSource: 'smoke test',
+        },
+      });
+      check(
+        'upload verified: size, type and dimensions read from the file',
+        done.status === 200 && done.body?.width === 1 && done.body?.height === 1,
+        `status ${done.status}`,
+      );
+      const mediaId = target.body.mediaId;
+      check(
+        'pending/unpublished media is 404 to the public',
+        (await call(`/api/v1/media/${mediaId}`)).status === 404,
+      );
+      const adminGet = await fetch(`${base}/api/v1/media/${mediaId}`, { headers: { cookie } });
+      const bytes = new Uint8Array(await adminGet.arrayBuffer());
+      check(
+        'admin can read the draft media, private cache',
+        adminGet.status === 200 &&
+          adminGet.headers.get('cache-control') === 'private, no-store' &&
+          bytes.byteLength === png.byteLength,
+      );
+
+      const slug = 'smoke-' + randomUUID().slice(0, 8);
+      const created = await call('/api/v1/admin/patterns', {
+        method: 'POST',
+        cookie,
+        headers: adminH,
+        json: {
+          slug,
+          locale: 'en',
+          title: 'Smoke pattern',
+          summary: 'Temporary smoke test pattern.',
+          coverMediaId: mediaId,
+          categoryId: '0197a1f0-0000-7000-8000-00000000c001',
+          tagIds: [],
+          difficulty: 'easy',
+          designer: { name: 'Smoke', url: null },
+          credits: [],
+          protected: true,
+          article: {
+            schemaVersion: 1,
+            revision: 1,
+            content: {
+              type: 'doc',
+              content: [
+                {
+                  type: 'paragraph',
+                  attrs: { id: 'b_smoke001' },
+                  content: [{ type: 'text', text: 'Smoke text.' }],
+                },
+              ],
+            },
+          },
+        },
+      });
+      check(
+        'draft pattern created with the uploaded cover',
+        created.status === 201,
+        `status ${created.status} ${JSON.stringify(created.body?.error ?? '')}`,
+      );
+      const pid = created.body?.id;
+      if (pid) {
+        check(
+          'media of a draft stays private',
+          (await call(`/api/v1/media/${mediaId}`)).status === 404,
+        );
+        const pub = await call(`/api/v1/admin/patterns/${pid}/publish`, {
+          method: 'POST',
+          cookie,
+          headers: adminH,
+          json: { expectedRevision: 1 },
+        });
+        check(
+          'pattern published',
+          pub.status === 200 && pub.body?.status === 'published',
+          `status ${pub.status}`,
+        );
+        const publicImage = await fetch(`${base}/api/v1/media/${mediaId}`);
+        const publicBytes = new Uint8Array(await publicImage.arrayBuffer());
+        check(
+          'published media is public with a cache policy',
+          publicImage.status === 200 &&
+            publicImage.headers.get('cache-control') === 'public, max-age=300' &&
+            publicImage.headers.get('content-type') === 'image/png' &&
+            publicBytes.byteLength === png.byteLength,
+        );
+        const detail = await call(`/api/v1/patterns/${pid}`);
+        check(
+          'pattern detail resolves the cover URL to this API',
+          detail.body?.cover?.variants?.[0]?.url?.startsWith(base + '/api/v1/media/'),
+        );
+        await call(`/api/v1/admin/patterns/${pid}/unpublish`, {
+          method: 'POST',
+          cookie,
+          headers: adminH,
+        });
+        check(
+          'unpublish withdraws the media again',
+          (await call(`/api/v1/media/${mediaId}`)).status === 404,
+        );
+        check(
+          'media in use cannot be deleted (409)',
+          (
+            await call(`/api/v1/admin/media/${mediaId}`, {
+              method: 'DELETE',
+              cookie,
+              headers: adminH,
+            })
+          ).status === 409,
+        );
+        check(
+          'delete the smoke pattern',
+          (
+            await call(`/api/v1/admin/patterns/${pid}`, {
+              method: 'DELETE',
+              cookie,
+              headers: adminH,
+            })
+          ).status === 200,
+        );
+      }
+      check(
+        'delete the smoke media (removes the R2 object)',
+        (
+          await call(`/api/v1/admin/media/${mediaId}`, {
+            method: 'DELETE',
+            cookie,
+            headers: adminH,
+          })
+        ).status === 200,
+      );
+      check(
+        'deleted media is gone',
+        (await fetch(`${base}/api/v1/media/${mediaId}`, { headers: { cookie } })).status === 404,
+      );
+    }
+
     await call('/api/v1/admin/auth/logout', {
       method: 'POST',
       cookie,

@@ -6,7 +6,7 @@
 //
 // Environments are fully separate: nothing is inherited between them except the compatibility settings.
 //   (top level)  local development (`pnpm dev`, miniflare-simulated D1 + R2; never deployed)
-//   staging      amigurumi-api-staging + amigurumi-db-staging (+ amigurumi-media-staging when R2 is enabled)
+//   staging      amigurumi-api-staging + amigurumi-db-staging + amigurumi-media-staging
 //   production   TEMPLATE ONLY. Values are placeholders; the deploy guard refuses to deploy it.
 {
   "$schema": "node_modules/wrangler/config-schema.json",
@@ -67,9 +67,8 @@
           "migrations_dir": "../../packages/database/migrations",
         },
       ],
-      // "r2_buckets": [{ "binding": "MEDIA", "bucket_name": "amigurumi-media-staging" }]
-      //   Add once R2 is enabled on the account (a dashboard step that may need a payment method).
-      //   Until then the media routes answer 503 `unavailable` in staging.
+      // Private bucket (r2.dev public access disabled). Created 2026-11-30; objects are served only through the Worker.
+      "r2_buckets": [{ "binding": "MEDIA", "bucket_name": "amigurumi-media-staging" }],
     },
 
     // ── production TEMPLATE (not provisioned, never deployed from here yet) ──

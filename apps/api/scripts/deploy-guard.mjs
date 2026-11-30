@@ -54,6 +54,11 @@ if (!UUID.test(db.database_id))
 if (db.database_id === config.d1_databases?.[0]?.database_id)
   fail('staging shares a database id with local.');
 
+for (const bucket of env.r2_buckets ?? []) {
+  if (bucket.bucket_name !== 'amigurumi-media-staging')
+    fail(`staging may only bind amigurumi-media-staging, not ${bucket.bucket_name}.`);
+}
+
 const prod = config.env?.production?.d1_databases?.[0]?.database_id;
 if (prod && prod === db.database_id) fail('staging points at the production database.');
 

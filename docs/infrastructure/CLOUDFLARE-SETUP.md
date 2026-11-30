@@ -42,7 +42,7 @@ The owner supplied an API token in chat. It was verified (`/user/tokens/verify` 
 
 1. ~~Authenticate Wrangler once for deployment.~~ **Done** (see above); revoke the shared token.
 2. ~~Choose the workers.dev subdomain.~~ **Done**: `amigurumi-patterns` (proposed name used).
-3. **R2 (optional, later).** Enable R2 in the dashboard when image upload is needed. Free tier: 10 GB-month, 1 M Class A, 10 M Class B operations per month, free egress; activation may require a payment method. Until then media routes answer `503 unavailable` and local/test use miniflare's simulated R2.
+3. ~~R2 (optional, later).~~ **Done:** enabled by the owner; free tier 10 GB-month, 1 M Class A, 10 M Class B operations per month, free egress. Check the dashboard if a payment method was added during activation.
 
 ## Reproducing the discovery
 

@@ -1,6 +1,6 @@
 # Backend handoff to the frontend session
 
-Status: **backend implemented, tested locally, and DEPLOYED to staging, where 47 live smoke checks pass.** Production is not provisioned.
+Status: **backend implemented, tested locally, and DEPLOYED to staging with R2 enabled; 65 live smoke checks pass (including real media upload/serve/delete).** Production is not provisioned.
 Written 2026-12-01 on `feat/cloudflare-backend`.
 
 ## 1. Staging API URL
@@ -11,13 +11,13 @@ Staging contains **synthetic data only** (4 patterns: 1 EN + 1 AR published, 1 d
 
 ## 2. Verified Cloudflare account and resources
 
-|                                |                                                                                                                                      |
-| ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------ |
-| Account                        | "Amigurumi Patterns", ID `4a9ca95c0eee5068eccc796c838997ad` (the only account the connector can see; Gharzetak untouched)            |
-| D1 `amigurumi-db-staging`      | **created and migrated**, ID `d115dfc8-f646-49c1-a2ad-1f0e87b78e7b`                                                                  |
-| Worker `amigurumi-api-staging` | **deployed**, `https://amigurumi-api-staging.amigurumi-patterns.workers.dev`, cron `*/5 * * * *`, secrets set (random, staging-only) |
-| R2 `amigurumi-media-staging`   | not created: **R2 is not enabled on the account**                                                                                    |
-| Production                     | templates only, nothing provisioned                                                                                                  |
+|                                |                                                                                                                                                                                       |
+| ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Account                        | "Amigurumi Patterns", ID `4a9ca95c0eee5068eccc796c838997ad` (the only account the connector can see; Gharzetak untouched)                                                             |
+| D1 `amigurumi-db-staging`      | **created and migrated**, ID `d115dfc8-f646-49c1-a2ad-1f0e87b78e7b`                                                                                                                   |
+| Worker `amigurumi-api-staging` | **deployed** (version `6112ac6a-7124-446b-ab20-a0e8720f8715`), `https://amigurumi-api-staging.amigurumi-patterns.workers.dev`, cron `*/5 * * * *`, secrets set (random, staging-only) |
+| R2 `amigurumi-media-staging`   | **created, private, bound as `MEDIA`** (r2.dev public access disabled)                                                                                                                |
+| Production                     | templates only, nothing provisioned                                                                                                                                                   |
 
 Full table: `docs/infrastructure/RESOURCE-INVENTORY.md`.
 
@@ -107,14 +107,14 @@ Every error is `{"error":{"code","message","requestId","details?"}}`; clients tr
 
 **Local integration (workerd, in-memory D1/R2):** `pnpm --filter @amigurumi/api test` → **128 tests, 9 files, all passing**. `pnpm check` (format, lint, typecheck, all tests, OpenAPI freshness) passes. A mutation check confirmed the cross-user isolation tests fail when the ownership filter is removed.
 
-**Live staging smoke test** (`apps/api/scripts/smoke-staging.mjs https://amigurumi-api-staging.amigurumi-patterns.workers.dev`, real Worker + real D1, 2026-11-30): **47/47 checks passed, 0 unexpected 5xx.** Covers probes and headers, catalogue visibility (drafts/scheduled are 404), Arabic search, SQL metacharacters, register/login/wrong password, refresh rotation and reuse revocation, private notes isolated between two readers (list, overwrite and delete attempts), favourites and progress, admin 401/403 paths, CORS allow/deny, admin login/CSRF/logout, account deletion. Register ≈ 650-700 ms and login ≈ 580 ms round trip from this machine, **with no CPU-limit (1102) errors observed**. The only 503 responses are the intentional `unavailable` answers from media routes because R2 is not enabled. The two throwaway readers and the temporary admin were deleted afterwards (staging has 0 readers and 0 administrators).
+**Live staging smoke test** (`apps/api/scripts/smoke-staging.mjs <staging URL>`, real Worker + real D1 + real R2, 2026-11-30): **65/65 checks passed, 0 unexpected 5xx.** Covers probes and headers, catalogue visibility (drafts/scheduled are 404), Arabic search, SQL metacharacters, register/login/wrong password, refresh rotation and reuse revocation, private notes isolated between two readers (list, overwrite and delete attempts), favourites and progress, admin 401/403 paths, CORS allow/deny, admin login/CSRF/logout, account deletion, and **the media flow on R2**: signed upload target, fake bytes / wrong content-type / forged signature rejected, valid PNG stored, size/type/dimensions verified from the file, draft media 404 to the public but readable by an admin (private cache), public with `public, max-age=300` after publish, withdrawn on unpublish, in-use media undeletable (409), then deleted (0 objects left in the bucket). Register ≈ 650-700 ms and login ≈ 580 ms round trip from this machine, **with no CPU-limit (1102) errors observed**. The smoke test registers 2 readers per run and the register limit is 5/hour per IP, so a third run within an hour correctly gets `429` (clear the `rate_limits` table in staging to rerun immediately). The throwaway readers, pattern, media and temporary admin were deleted afterwards (staging has 0 readers and 0 administrators).
 
-**Not done:** load testing; scheduled publishing on Cloudflare (the cron is registered but nothing was due); R2 on Cloudflare; real email/push; sustained-traffic CPU behaviour on Workers Free (a handful of requests passed; see the risk in `docs/infrastructure/COST-ESTIMATE.md`).
+**Not done:** load testing; scheduled publishing on Cloudflare (the cron is registered but nothing was due); real email/push; sustained-traffic CPU behaviour on Workers Free (a handful of requests passed; see `docs/infrastructure/COST-ESTIMATE.md`).
 
 ## 10. Known limitations
 
 1. Staging is reachable only from the allow-listed origins for browsers (`localhost:8100`, `localhost:4200`); add production-like origins as they appear.
-2. **R2 not enabled**, so staging media routes answer `503 unavailable` until it is. Local/test R2 is simulated.
+2. **Staging media:** R2 is enabled, but the seeded synthetic covers are database rows without files, so their image URLs return `404` until real images are uploaded through the admin flow. Single variant only (the original).
 3. **Workers Free 10 ms CPU limit:** register, login and admin login (PBKDF2) all succeeded on staging with no 1102, so the limit did not bite in the smoke test. It is not proven under load or for heavier requests (article saves); the account plan could not be read, so it may already be Paid. Fix if it appears: Workers Paid ($5/month). Not upgraded.
 4. Passwords use PBKDF2 at the Workers maximum of 100 000 iterations (below OWASP). See `docs/backend/AUTHENTICATION.md`.
 5. Email goes to the `email_outbox` table and push is a dry-run: no real messages are sent.
