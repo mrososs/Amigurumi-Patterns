@@ -91,3 +91,15 @@ Rules the API enforces on every request:
 ## Adding or changing an endpoint
 
 Follow [Contract change protocol](./FRONTEND-BACKEND-BOUNDARIES.md#contract-change-protocol). In short: change `packages/contracts`, regenerate `openapi.yaml`, update the mock adapter, open a PR to `develop`, and tell the other track.
+
+## Optional fields added in update 1
+
+These are additive and optional, so a server that does not send them yet stays valid; clients must treat "absent" as "unknown".
+
+| Field                     | Meaning when present                                                                                                                           |
+| ------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
+| `MediaRef.licenseStatus`  | licence state of the asset (`confirmed`, `pending-confirmation`, `licence-check`, `blocked`). The dashboard uses it to warn before publishing. |
+| `PatternDetail.favorited` | whether the **signed-in** reader saved the pattern. Omit for anonymous requests. Saves the reader a scan of the favourites list.               |
+| `Category.cover`          | resolved cover image for category tiles (`null` if none). `coverMediaId` stays authoritative.                                                  |
+
+Tightened: `DesignerSchema.url` and `SourceCreditSchema.url` accept only `http` and `https` URLs.

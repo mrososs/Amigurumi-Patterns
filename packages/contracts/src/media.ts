@@ -33,6 +33,8 @@ export const MediaRefSchema = named(
     /** Tiny base64 or hash placeholder for blur-up. Optional. */
     placeholder: z.string().max(400).nullable(),
     altText: PartialLocalizedTextSchema,
+    /** Licence state of the asset. Lets the dashboard warn before publishing. Absent on older servers. */
+    licenseStatus: LicenseStatusSchema.optional(),
   }),
 );
 export type MediaRef = z.infer<typeof MediaRefSchema>;

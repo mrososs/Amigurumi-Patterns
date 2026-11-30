@@ -115,13 +115,20 @@ const analysts: RouteAuth = { kind: 'admin', roles: ['owner', 'analyst'] };
 
 const idParam = z.strictObject({ id: IdSchema });
 const patternIdParam = z.strictObject({ patternId: IdSchema });
-const ListResult = (id: string, schema: z.ZodType) =>
+/** Generic so the item type survives into the route table (consumers get real item types, not unknown). */
+const ListResult = <T extends z.ZodType>(id: string, schema: T) =>
   named(id, z.strictObject({ items: z.array(schema) }));
 const AdminList = ListResult('AdminUserList', AdminUserSchema);
 const SessionList = ListResult('SessionList', SessionSchema);
 const CategoryList = ListResult('CategoryList', CategorySchema);
 const TagList = ListResult('TagList', TagSchema);
 const AdPlacementList = ListResult('AdPlacementList', AdPlacementSchema);
+
+export type SessionList = z.infer<typeof SessionList>;
+export type AdminUserList = z.infer<typeof AdminList>;
+export type CategoryList = z.infer<typeof CategoryList>;
+export type TagList = z.infer<typeof TagList>;
+export type AdPlacementList = z.infer<typeof AdPlacementList>;
 const ValidationResult = named(
   'ValidateArticleResponse',
   z.strictObject({
