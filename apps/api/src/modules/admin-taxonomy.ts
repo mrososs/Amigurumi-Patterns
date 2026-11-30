@@ -3,7 +3,8 @@ import { categories, mediaAssets, patterns, tags } from '@amigurumi/database';
 import type { Db } from '../db/client.ts';
 import { requireAdmin, type HandlerMap } from '../routes/define.ts';
 import { audit } from '../services/audit.ts';
-import { categoryCounts, tagCounts, toCategory, toTag } from '../services/patterns.ts';
+import type { Category } from '@amigurumi/contracts';
+import { categoryCounts, tagCounts, toCategories, toTag } from '../services/patterns.ts';
 import { conflict, notFound, validationFailed } from '../utils/errors.ts';
 import { uuidv7 } from '../utils/ids.ts';
 
@@ -43,7 +44,7 @@ export const adminTaxonomyHandlers: HandlerMap = {
       .returning();
     if (!row) throw new Error('insert returned no row');
     await audit(c, adminId, 'category.create', 'category', row.id, { slug: row.slug });
-    return toCategory(row, 0);
+    return (await toCategories(c, [row], new Map()))[0] as Category;
   },
 
   async adminUpdateCategory({ c, db, admin, params, body }) {
@@ -70,7 +71,7 @@ export const adminTaxonomyHandlers: HandlerMap = {
       .returning();
     if (!row) throw notFound('Category');
     await audit(c, adminId, 'category.update', 'category', row.id);
-    return toCategory(row, (await categoryCounts(db)).get(row.id) ?? 0);
+    return (await toCategories(c, [row], await categoryCounts(db)))[0] as Category;
   },
 
   async adminDeleteCategory({ c, db, admin, params }) {

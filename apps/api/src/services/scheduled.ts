@@ -3,6 +3,7 @@ import {
   adminSessions,
   analyticsEvents,
   broadcasts,
+  mediaAssets,
   patterns,
   rateLimits,
 } from '@amigurumi/database';
@@ -55,6 +56,22 @@ export async function runScheduled(env: Bindings): Promise<void> {
       .where(and(eq(broadcasts.id, row.id), eq(broadcasts.status, 'scheduled')))
       .returning();
     if (claimed.length > 0) await sendBroadcast(db, row);
+  }
+
+  // Abandoned uploads: a "pending" asset that was never completed within an hour is deleted with its file.
+  const stale = await db
+    .select({ id: mediaAssets.id, key: mediaAssets.r2Key })
+    .from(mediaAssets)
+    .where(
+      and(
+        eq(mediaAssets.state, 'pending'),
+        lt(mediaAssets.createdAt, new Date(Date.now() - 3_600_000).toISOString()),
+      ),
+    )
+    .limit(50);
+  for (const asset of stale) {
+    await env.MEDIA?.delete(asset.key);
+    await db.delete(mediaAssets).where(eq(mediaAssets.id, asset.id));
   }
 
   // Housekeeping.

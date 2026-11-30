@@ -110,7 +110,10 @@ export const adminPeopleHandlers: HandlerMap = {
       .values({
         id: uuidv7(),
         email,
-        passwordHash: await createPasswordHasher(config.passwordIterations).hash(temporary),
+        passwordHash: await createPasswordHasher(
+          config.passwordIterations,
+          config.passwordPepper,
+        ).hash(temporary),
         displayName: body.displayName,
         role: body.role,
         status: 'active',

@@ -81,7 +81,8 @@ const MB = 1024 * 1024;
 /** 1 MB for JSON bodies, 10 MB for the media content route. */
 export const requestSizeLimit: MiddlewareHandler<AppEnv> = async (c, next) => {
   const isMedia = /\/admin\/media\/uploads\/[^/]+\/content$/.test(new URL(c.req.url).pathname);
-  const maxSize = isMedia ? 10 * MB : MB;
+  const isAvatar = new URL(c.req.url).pathname === '/api/v1/me/avatar';
+  const maxSize = isMedia ? 10 * MB : isAvatar ? 2 * MB + 4096 : MB;
   return bodyLimit({
     maxSize,
     onError: () => {

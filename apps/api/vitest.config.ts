@@ -18,6 +18,7 @@ export default defineConfig(async () => {
           bindings: {
             TEST_MIGRATIONS: migrations,
             PASSWORD_PBKDF2_ITERATIONS: '10000', // fast hashing in tests only
+            PASSWORD_PEPPER: 'test-only-password-pepper-0123456789abcdef0123456789',
             // Throwaway values for tests only.
             JWT_SIGNING_KEY: 'test-only-jwt-signing-key-0123456789abcdef0123456789abcdef',
             ADMIN_SESSION_PEPPER: 'test-only-admin-pepper-0123456789abcdef',

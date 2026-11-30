@@ -1,6 +1,6 @@
 import { env } from 'cloudflare:workers';
 import { describe, expect, it } from 'vitest';
-import { routes } from '@amigurumi/contracts';
+import { RAW_OPERATION_IDS, routes } from '@amigurumi/contracts';
 import { handlers } from '../src/modules/index.ts';
 
 async function rows<T>(sql: string): Promise<T[]> {
@@ -55,7 +55,10 @@ describe('database migrations', () => {
 
   it('records the migration history', async () => {
     const applied = await rows<{ name: string }>('select name from d1_migrations order by id');
-    expect(applied.map((m) => m.name)).toEqual(['0000_init.sql']);
+    expect(applied.map((m) => m.name)).toEqual([
+      '0000_init.sql',
+      '0001_email_verified_avatars_push.sql',
+    ]);
   });
 
   it('has no foreign key violations on an empty database', async () => {
@@ -101,7 +104,44 @@ describe('database migrations', () => {
 
 describe('contract coverage', () => {
   it('implements every operation of the shared route table', () => {
-    const missing = routes.map((r) => r.operationId).filter((id) => !(id in handlers));
+    const json = routes.filter((r) => !('raw' in r)).map((r) => r.operationId);
+    const missing = json.filter((id) => !(id in handlers));
     expect(missing).toEqual([]);
+  });
+
+  it('mounts every raw (image-byte) operation by hand, and nothing else', () => {
+    expect([...RAW_OPERATION_IDS].sort()).toEqual(
+      ['adminUploadMediaContent', 'getMedia', 'getMyAvatar', 'uploadMyAvatar'].sort(),
+    );
+    for (const id of RAW_OPERATION_IDS) expect(id in handlers, id).toBe(false);
+  });
+});
+
+describe('migration 0001', () => {
+  it('adds the verification timestamp, avatars, encrypted push tokens and the reminder ledger', async () => {
+    const cols = async (t: string) =>
+      (await rows<{ name: string }>(`select name from pragma_table_info('${t}')`)).map(
+        (c) => c.name,
+      );
+    expect(await cols('users')).toContain('email_verified_at');
+    expect(await cols('devices')).toContain('token_ciphertext');
+    expect(await cols('user_avatars')).toEqual(
+      expect.arrayContaining(['id', 'user_id', 'r2_key', 'mime_type', 'bytes', 'width', 'height']),
+    );
+    expect(await cols('reminder_runs')).toEqual(['reminder_id', 'fire_key', 'created_at']);
+  });
+
+  it('keeps one avatar per reader and removes it with the account (foreign key)', async () => {
+    const fks = await rows<{ table: string; on_delete: string }>(
+      'select "table", on_delete from pragma_foreign_key_list(\'user_avatars\')',
+    );
+    expect(fks).toEqual([{ table: 'users', on_delete: 'CASCADE' }]);
+  });
+});
+
+describe('contract coverage (continued)', () => {
+  it('has no extra handlers that are not in the contract', () => {
+    const known = new Set(routes.map((r) => r.operationId as string));
+    expect(Object.keys(handlers).filter((id) => !known.has(id))).toEqual([]);
   });
 });

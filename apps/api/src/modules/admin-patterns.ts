@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, inArray, like, or, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, inArray, like, or, sql, isNull } from 'drizzle-orm';
 import {
   categories,
   highlights,
@@ -314,15 +314,17 @@ export const adminPatternHandlers: HandlerMap = {
     if (!row.coverMediaId)
       problems.push({ path: 'coverMediaId', message: 'A cover image is required' });
     if (!row.summary.trim()) problems.push({ path: 'summary', message: 'A summary is required' });
-    if (config.isProduction) {
-      // Licence gate (docs/design/ASSETS.md): only confirmed media may ship in production.
-      const used = await db
-        .select({ id: mediaAssets.id, status: mediaAssets.licenseStatus })
-        .from(mediaAssets)
-        .where(
-          sql`${mediaAssets.id} in (select media_id from pattern_media where pattern_id = ${row.id})`,
-        );
-      for (const m of used.filter((u) => u.status !== 'confirmed')) {
+    // Licence gate (docs/design/ASSETS.md), enforced HERE, not only in the dashboard:
+    //  - a `blocked` asset (e.g. carries another maker's watermark) can never be published, in any environment;
+    //  - in production every asset must also be `confirmed` (pending / licence-check assets are prototype-only).
+    const used = await db
+      .select({ id: mediaAssets.id, status: mediaAssets.licenseStatus })
+      .from(mediaAssets)
+      .where(
+        sql`${mediaAssets.id} in (select media_id from pattern_media where pattern_id = ${row.id})`,
+      );
+    for (const m of used) {
+      if (m.status === 'blocked' || (config.isProduction && m.status !== 'confirmed')) {
         problems.push({ path: 'media', message: `${m.id} licence is ${m.status}` });
       }
     }
@@ -333,18 +335,36 @@ export const adminPatternHandlers: HandlerMap = {
 
     const scheduled = body.scheduledFor !== undefined && Date.parse(body.scheduledFor) > Date.now();
     const now = nowIso();
-    const wasPublished = row.status === 'published';
-    await db
-      .update(patterns)
-      .set({
-        status: scheduled ? 'scheduled' : 'published',
-        scheduledFor: scheduled ? (body.scheduledFor ?? null) : null,
-        publishedAt: scheduled ? null : wasPublished ? row.publishedAt : now,
-        updatedAt: now,
-      })
-      .where(eq(patterns.id, row.id));
+    let firstPublication = false;
+    if (scheduled) {
+      await db
+        .update(patterns)
+        .set({
+          status: 'scheduled',
+          scheduledFor: body.scheduledFor ?? null,
+          publishedAt: null,
+          updatedAt: now,
+        })
+        .where(eq(patterns.id, row.id));
+    } else {
+      // The first publication is CLAIMED with a conditional update (published_at IS NULL). Concurrent publish requests
+      // for the same pattern race on this one statement, so exactly one of them wins and notifies readers.
+      const claimed = await db
+        .update(patterns)
+        .set({ status: 'published', scheduledFor: null, publishedAt: now, updatedAt: now })
+        .where(and(eq(patterns.id, row.id), isNull(patterns.publishedAt)))
+        .returning({ id: patterns.id });
+      firstPublication = claimed.length > 0;
+      if (!firstPublication) {
+        // published before (e.g. re-published after archiving): no second notification
+        await db
+          .update(patterns)
+          .set({ status: 'published', scheduledFor: null, updatedAt: now })
+          .where(eq(patterns.id, row.id));
+      }
+    }
 
-    if (!scheduled && !wasPublished) {
+    if (firstPublication) {
       await fanOutNotification(db, {
         kind: 'new-pattern',
         title: row.title,
@@ -354,6 +374,18 @@ export const adminPatternHandlers: HandlerMap = {
       });
     }
     await audit(c, adminId, scheduled ? 'pattern.schedule' : 'pattern.publish', 'pattern', row.id);
+    return buildAdmin(c, await loadRow(db, row.id));
+  },
+
+  /** Archived: hidden from readers like a draft, but history and readers' notes stay. It can be published again. */
+  async adminArchivePattern({ c, db, admin, params }) {
+    const { adminId } = requireAdmin({ admin });
+    const row = await loadRow(db, params.id);
+    await db
+      .update(patterns)
+      .set({ status: 'archived', scheduledFor: null, updatedAt: nowIso() })
+      .where(eq(patterns.id, row.id));
+    await audit(c, adminId, 'pattern.archive', 'pattern', row.id);
     return buildAdmin(c, await loadRow(db, row.id));
   },
 
@@ -405,3 +437,42 @@ export const adminPatternHandlers: HandlerMap = {
         };
   },
 };
+
+// ── Race guards ─────────────────────────────────────────────────────────────
+// Two editors can pass the revision/slug pre-check at the same instant. The database then rejects the loser's write
+// (UNIQUE / PRIMARY KEY inside the atomic batch, which rolls back completely). Translate that into the contract's 409.
+function isConstraintError(error: unknown): boolean {
+  const cause = (error as { cause?: { message?: string } } | undefined)?.cause?.message ?? '';
+  const own = error instanceof Error ? error.message : '';
+  return /UNIQUE|constraint/i.test(`${own} ${cause}`);
+}
+
+const update = adminPatternHandlers.adminUpdatePattern;
+const create = adminPatternHandlers.adminCreatePattern;
+
+if (update) {
+  adminPatternHandlers.adminUpdatePattern = async (ctx) => {
+    try {
+      return await update(ctx);
+    } catch (error) {
+      if (error instanceof ApiException || !isConstraintError(error)) throw error;
+      const [current] = await ctx.db
+        .select({ revision: patternArticles.revision })
+        .from(patternArticles)
+        .where(eq(patternArticles.patternId, ctx.params.id))
+        .limit(1);
+      throw revisionConflict(current?.revision ?? 0);
+    }
+  };
+}
+
+if (create) {
+  adminPatternHandlers.adminCreatePattern = async (ctx) => {
+    try {
+      return await create(ctx);
+    } catch (error) {
+      if (error instanceof ApiException || !isConstraintError(error)) throw error;
+      throw conflict('Slug is already in use');
+    }
+  };
+}

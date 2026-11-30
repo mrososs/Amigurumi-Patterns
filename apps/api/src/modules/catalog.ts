@@ -1,8 +1,8 @@
 import { and, asc, eq, inArray, sql } from 'drizzle-orm';
 import {
   adPlacements,
-  appSettings,
   categories,
+  favorites,
   patterns,
   patternArticles,
   patternTags,
@@ -18,11 +18,12 @@ import {
   getPublished,
   pagePatterns,
   tagCounts,
-  toCategory,
+  toCategories,
   toSummaries,
   toTag,
 } from '../services/patterns.ts';
 import { notFound } from '../utils/errors.ts';
+import { readSettings } from '../services/settings.ts';
 import { normalizeSearch } from '../utils/text.ts';
 import type { HandlerMap } from '../routes/define.ts';
 
@@ -47,31 +48,21 @@ export function toAdPlacement(row: typeof adPlacements.$inferSelect): AdPlacemen
 }
 
 async function featuredIds(db: Parameters<typeof categoryCounts>[0]): Promise<string[]> {
-  const [row] = await db
-    .select()
-    .from(appSettings)
-    .where(eq(appSettings.key, 'featuredPatternIds'))
-    .limit(1);
-  if (!row) return [];
-  try {
-    const parsed: unknown = JSON.parse(row.valueJson);
-    return Array.isArray(parsed) ? parsed.filter((v): v is string => typeof v === 'string') : [];
-  } catch {
-    return [];
-  }
+  return (await readSettings(db)).featuredPatternIds;
 }
 
 export const catalogHandlers: HandlerMap = {
   async getConfig({ c, db }) {
+    const settings = await readSettings(db);
     cachePublic(c);
     const [ads] = await db
       .select({ n: sql<number>`count(*)` })
       .from(adPlacements)
       .where(eq(adPlacements.enabled, true));
     return {
-      minSupportedAppVersion: '1.0.0',
+      minSupportedAppVersion: settings.minSupportedAppVersion,
       apiVersion: 1 as const,
-      features: { ads: Number(ads?.n ?? 0) > 0, voiceReader: true },
+      features: { ads: Number(ads?.n ?? 0) > 0, voiceReader: settings.voiceReaderEnabled },
     };
   },
 
@@ -97,12 +88,13 @@ export const catalogHandlers: HandlerMap = {
       categoryCounts(db),
     ]);
     const ids = await featuredIds(db);
-    const featuredRows = ids.length
+    const unordered = ids.length
       ? await db
           .select()
           .from(patterns)
           .where(and(PUBLISHED, inArray(patterns.id, ids), ...localeCond))
       : [];
+    const featuredRows = [...unordered].sort((a, b) => ids.indexOf(a.id) - ids.indexOf(b.id));
     const featured = featuredRows.length
       ? await toSummaries(
           db,
@@ -114,7 +106,7 @@ export const catalogHandlers: HandlerMap = {
       featured,
       newest: newest.items,
       popular: popular.items,
-      categories: cats.map((row) => toCategory(row, counts.get(row.id) ?? 0)),
+      categories: await toCategories(c, cats, counts),
     };
   },
 
@@ -157,12 +149,25 @@ export const catalogHandlers: HandlerMap = {
     });
   },
 
-  async getPattern({ c, db, params }) {
-    cachePublic(c);
+  async getPattern({ c, db, params, user }) {
     const row = await getPublished(db, params.id);
     const detail = await buildDetail(c, row);
     if (!detail) throw notFound('Pattern');
-    c.header('ETag', `W/"${row.id}-${detail.article.revision}-${row.updatedAt}"`);
+    // The response differs per caller, so every cache must key on the credentials it was requested with.
+    c.header('Vary', 'Authorization, Cookie');
+    if (user) {
+      // Personalised (favorited): never stored by a shared cache, never replayed to anyone else.
+      c.header('Cache-Control', 'private, no-store');
+      const [fav] = await db
+        .select({ n: sql<number>`1` })
+        .from(favorites)
+        .where(and(eq(favorites.userId, user.userId), eq(favorites.patternId, row.id)))
+        .limit(1);
+      detail.favorited = fav !== undefined;
+    } else {
+      cachePublic(c);
+      c.header('ETag', `W/"${row.id}-${detail.article.revision}-${row.updatedAt}"`);
+    }
     return detail;
   },
 
@@ -172,7 +177,7 @@ export const catalogHandlers: HandlerMap = {
       db.select().from(categories).orderBy(asc(categories.sortOrder), asc(categories.slug)),
       categoryCounts(db),
     ]);
-    return { items: rows.map((row) => toCategory(row, counts.get(row.id) ?? 0)) };
+    return { items: await toCategories(c, rows, counts) };
   },
 
   async listTags({ c, db }) {

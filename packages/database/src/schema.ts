@@ -41,6 +41,8 @@ export const users = sqliteTable(
       .notNull()
       .default('active'),
     avatarMediaId: text('avatar_media_id'),
+    /** Set when the address is verified. Better Auth only stores a boolean, a hook fills this in. */
+    emailVerifiedAt: integer('email_verified_at', { mode: 'timestamp_ms' }),
   },
   (t) => [uniqueIndex('users_email_uq').on(t.email), index('users_status_idx').on(t.status)],
 );
@@ -451,6 +453,8 @@ export const devices = sqliteTable(
     platform: text('platform', { enum: ['android'] }).notNull(),
     /** SHA-256 of the push token; the raw token is not stored until push delivery is authorised. */
     tokenHash: text('token_hash').notNull(),
+    /** AES-GCM ciphertext of the raw FCM token. Null until push delivery is authorised and a key is configured. */
+    tokenCiphertext: text('token_ciphertext'),
     locale: text('locale', { enum: ['ar', 'en'] }).notNull(),
     updatedAt: text('updated_at').notNull(),
   },
@@ -595,3 +599,38 @@ export const emailOutbox = sqliteTable('email_outbox', {
   body: text('body').notNull(),
   createdAt: createdAt(),
 });
+
+/** One avatar per reader. Private: only the owner can read the bytes. */
+export const userAvatars = sqliteTable(
+  'user_avatars',
+  {
+    id: id(),
+    userId: text('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    r2Key: text('r2_key').notNull(),
+    mimeType: text('mime_type', { enum: ['image/jpeg', 'image/png', 'image/webp'] }).notNull(),
+    bytes: integer('bytes').notNull(),
+    width: integer('width').notNull(),
+    height: integer('height').notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    uniqueIndex('user_avatars_user_uq').on(t.userId),
+    uniqueIndex('user_avatars_key_uq').on(t.r2Key),
+  ],
+);
+
+/** Ledger that makes reminder firing idempotent: one row per (reminder, occurrence). */
+export const reminderRuns = sqliteTable(
+  'reminder_runs',
+  {
+    reminderId: text('reminder_id')
+      .notNull()
+      .references(() => reminders.id, { onDelete: 'cascade' }),
+    /** e.g. `2026-12-01T20:30` in the reminder's own time zone. */
+    fireKey: text('fire_key').notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [primaryKey({ columns: [t.reminderId, t.fireKey] })],
+);

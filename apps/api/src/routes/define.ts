@@ -1,6 +1,6 @@
 import type { Context } from 'hono';
 import type { z } from 'zod';
-import type { OperationId, Routes } from '@amigurumi/contracts';
+import type { JsonOperationId, OperationId, Routes } from '@amigurumi/contracts';
 import type { AppConfig } from '../config/config.ts';
 import type { Db } from '../db/client.ts';
 import type { AdminPrincipal, AppEnv, UserPrincipal } from '../env.ts';
@@ -45,7 +45,7 @@ export type Handler<I extends OperationId> = (
 ) => Promise<SuccessBody<RouteOf<I>>> | SuccessBody<RouteOf<I>>;
 
 /** Every operation is optional here so modules can be registered incrementally; a test reports anything missing. */
-export type HandlerMap = { [I in OperationId]?: Handler<I> };
+export type HandlerMap = { [I in JsonOperationId]?: Handler<I> };
 
 /** The signed-in reader. Present on every `user` route; throws if a handler is wired to the wrong route kind. */
 export function requireUser(ctx: { user: UserPrincipal | undefined }): UserPrincipal {

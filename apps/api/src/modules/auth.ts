@@ -12,6 +12,7 @@ import {
   toUser,
 } from '../services/auth.ts';
 import {
+  ApiException,
   conflict,
   forbidden,
   notFound,
@@ -19,6 +20,10 @@ import {
   validationFailed,
 } from '../utils/errors.ts';
 import { nowIso } from '../utils/ids.ts';
+import { removeAvatar } from '../services/avatar.ts';
+
+/** A refresh token reused within this window is a concurrent request, not a replay attack. */
+export const REFRESH_GRACE_MS = 5000;
 import { requireUser, type HandlerMap } from '../routes/define.ts';
 
 /** Translates Better Auth failures into the contract's error codes without leaking internals. */
@@ -85,6 +90,16 @@ export const authHandlers: HandlerMap = {
       });
       return await finishSignIn(c, created.token, undefined);
     } catch (error) {
+      // Two registrations of the same address can both pass Better Auth's "exists?" check; the unique index then
+      // rejects the loser. Whatever Better Auth reported, if the account now exists the honest answer is "already exists".
+      const [existing] = await c.var.db
+        .select({ id: users.id })
+        .from(users)
+        .where(eq(users.email, body.email.toLowerCase()))
+        .limit(1);
+      if (existing && !(error instanceof ApiException)) {
+        throw conflict('An account with this email already exists');
+      }
       return mapAuthError(error);
     }
   },
@@ -123,6 +138,15 @@ export const authHandlers: HandlerMap = {
       .returning({ id: refreshTokens.id });
 
     if (row.usedAt !== null || claimed.length === 0) {
+      // Two requests of the same client racing with the same token: the loser must not log the user out.
+      // Within a few seconds of the first use this is "refresh already in progress" (409, session untouched);
+      // later replays are treated as theft and revoke the whole session.
+      const firstUse = row.usedAt !== null ? Date.parse(row.usedAt) : Date.now();
+      if (Date.now() - firstUse <= REFRESH_GRACE_MS) {
+        throw conflict(
+          'Refresh already in progress. Use the tokens returned by the first request.',
+        );
+      }
       await db.delete(sessions).where(eq(sessions.id, row.familyId)); // cascades to every refresh token of the family
       throw unauthenticated('Refresh token was already used');
     }
@@ -198,11 +222,9 @@ export const authHandlers: HandlerMap = {
     return toUser(row);
   },
 
-  async updateMe({ db, user, body }) {
+  async updateMe({ c, db, user, body }) {
     const { userId } = requireUser({ user });
-    if (body.avatarMediaId) {
-      throw validationFailed('Avatar upload is not supported yet; send null to clear it');
-    }
+    if (body.avatarMediaId === null) await removeAvatar(c, userId);
     const [row] = await db
       .update(users)
       .set({
@@ -218,8 +240,9 @@ export const authHandlers: HandlerMap = {
   },
 
   /** Removes the account and, through foreign-key cascades, every private record of the reader. */
-  async deleteMe({ db, user }) {
+  async deleteMe({ c, db, user }) {
     const { userId } = requireUser({ user });
+    await removeAvatar(c, userId); // the stored image goes with the account
     await db.delete(users).where(eq(users.id, userId));
     return { ok: true as const };
   },

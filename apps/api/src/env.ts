@@ -19,6 +19,17 @@ export interface Bindings {
   BETTER_AUTH_SECRET: string;
   /** Optional tuning (see security/password.ts). */
   PASSWORD_PBKDF2_ITERATIONS?: string;
+  /** Secret pepper for password hashing (required outside local). */
+  PASSWORD_PEPPER?: string;
+  /** 1-10, staging only (must be 1 in production). */
+  RATE_LIMIT_MULTIPLIER?: string;
+  EMAIL_DELIVERY_ENABLED?: string;
+  EMAIL_FROM?: string;
+  EMAIL_ALLOWED_RECIPIENTS?: string;
+  RESEND_API_KEY?: string;
+  PUSH_DELIVERY_ENABLED?: string;
+  FCM_SERVICE_ACCOUNT?: string;
+  PUSH_TOKEN_KEY?: string;
 }
 
 export interface UserPrincipal {

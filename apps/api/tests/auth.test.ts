@@ -85,7 +85,7 @@ describe('reader authentication', () => {
     const accounts = await env.DB.prepare('select password from accounts where user_id = ?')
       .bind(s.userId)
       .all<{ password: string }>();
-    expect(accounts.results[0]?.password).toMatch(/^pbkdf2-sha256\$/);
+    expect(accounts.results[0]?.password).toMatch(/^pbkdf2-sha256-p1\$/);
     expect(accounts.results[0]?.password).not.toContain(GOOD_PASSWORD);
     const refresh = await env.DB.prepare('select token_hash from refresh_tokens where user_id = ?')
       .bind(s.userId)
@@ -112,12 +112,24 @@ describe('reader authentication', () => {
     expect(first.body.refreshToken).not.toBe(s.refreshToken);
     expect((await call('/me', { token: first.body.accessToken })).status).toBe(200);
 
-    // Replaying the first (now used) token kills the whole family.
-    const replay = await call('/auth/refresh', {
+    // Replaying the used token INSIDE the grace window is a concurrent request, not theft: 409, session untouched.
+    const replay = await call<{ error: { code: string } }>('/auth/refresh', {
       method: 'POST',
       json: { refreshToken: s.refreshToken },
     });
-    expect(replay.status).toBe(401);
+    expect(replay.status).toBe(409);
+    expect(replay.body.error.code).toBe('conflict');
+    expect((await call('/me', { token: first.body.accessToken })).status).toBe(200);
+
+    // The same replay AFTER the grace window is treated as theft and kills the whole family.
+    await env.DB.prepare(
+      "update refresh_tokens set used_at = '2000-01-01T00:00:00.000Z' where used_at is not null",
+    ).run();
+    const stolen = await call('/auth/refresh', {
+      method: 'POST',
+      json: { refreshToken: s.refreshToken },
+    });
+    expect(stolen.status).toBe(401);
     expect((await call('/me', { token: first.body.accessToken })).status).toBe(401);
     const next = await call('/auth/refresh', {
       method: 'POST',
@@ -252,12 +264,26 @@ describe('password reset and email verification', () => {
     const mail = await env.DB.prepare('select body from email_outbox where to_address = ?')
       .bind(s.email)
       .first<{ body: string }>();
-    const url = /(https?:\/\/\S+)/.exec(mail?.body ?? '')?.[1];
-    expect(url).toContain('/api/v1/_ba/verify-email');
-    const verified = await rawCall(new URL(url ?? '').pathname + new URL(url ?? '').search);
-    expect([200, 302]).toContain(verified.status);
+    const link = /(https?:\/\/\S+)/.exec(mail?.body ?? '')?.[1] ?? '';
+    // The link opens the APP (deep link); the app posts the token. Better Auth's own HTTP endpoint is not involved.
+    expect(link).toMatch(/^http:\/\/localhost:8100\/verify-email\?token=/);
+    const token = decodeURIComponent(new URL(link).searchParams.get('token') ?? '');
+    expect(
+      (await call('/auth/verify-email', { method: 'POST', json: { token: 'x'.repeat(40) } }))
+        .status,
+    ).toBe(400);
+    const before = Date.now();
+    expect((await call('/auth/verify-email', { method: 'POST', json: { token } })).status).toBe(
+      200,
+    );
     const me = await call<{ emailVerifiedAt: string | null }>('/me', { token: s.token });
-    expect(me.body.emailVerifiedAt).not.toBeNull();
+    // The ACTUAL verification moment, not a derived or unrelated timestamp.
+    expect(Date.parse(me.body.emailVerifiedAt ?? '')).toBeGreaterThanOrEqual(before - 1000);
+    expect(Date.parse(me.body.emailVerifiedAt ?? '')).toBeLessThanOrEqual(Date.now() + 1000);
+    const row = await env.DB.prepare('select email_verified_at from users where id = ?')
+      .bind(s.userId)
+      .first<{ email_verified_at: number | null }>();
+    expect(row?.email_verified_at).toBe(Date.parse(me.body.emailVerifiedAt ?? ''));
     // The rest of Better Auth's surface is not reachable.
     const other = await rawCall('/api/v1/_ba/sign-in/email', {
       method: 'POST',

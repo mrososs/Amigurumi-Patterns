@@ -249,7 +249,8 @@ describe('media access control', () => {
     });
     const pub = await rawCall(`/api/v1/media/${id}`);
     expect(pub.status).toBe(200);
-    expect(pub.headers.get('cache-control')).toBe('public, max-age=300');
+    expect(pub.headers.get('cache-control')).toBe('public, no-cache');
+    expect(pub.headers.get('etag')).toMatch(/^"[0-9a-f-]+-\d+"$/);
     const detail = await call<{ cover: { variants: { url: string }[] } }>(
       `/patterns/${created.body.id}`,
     );

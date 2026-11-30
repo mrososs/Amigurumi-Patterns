@@ -51,6 +51,8 @@
       "triggers": { "crons": ["*/5 * * * *"] },
       "vars": {
         "ENVIRONMENT": "staging",
+        // Per-IP limits x5 so repeatable smoke tests do not need the limiter cleared. Per-account limits are unchanged.
+        "RATE_LIMIT_MULTIPLIER": "5",
         "ALLOWED_ORIGINS": "http://localhost:8100,http://localhost:4200",
         "MEDIA_PUBLIC_BASE_URL": "",
         "JWT_ISSUER": "amigurumi-api-staging",
@@ -84,7 +86,9 @@
         "JWT_ISSUER": "amigurumi-api",
         "JWT_AUDIENCE": "amigurumi-app",
         "APP_BASE_URL": "REPLACE_WITH_PRODUCTION_APP_URL",
-        "EMAIL_MODE": "provider",
+        "EMAIL_MODE": "resend",
+        "EMAIL_DELIVERY_ENABLED": "false",
+        "PUSH_DELIVERY_ENABLED": "false",
       },
       "d1_databases": [
         {
