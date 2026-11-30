@@ -62,8 +62,8 @@
         {
           "binding": "DB",
           "database_name": "amigurumi-db-staging",
-          // Filled in from docs/infrastructure/RESOURCE-INVENTORY.md after the database is created.
-          "database_id": "REPLACE_WITH_STAGING_D1_ID",
+          // Created 2026-11-30 in the Amigurumi Patterns account (see docs/infrastructure/RESOURCE-INVENTORY.md).
+          "database_id": "d115dfc8-f646-49c1-a2ad-1f0e87b78e7b",
           "migrations_dir": "../../packages/database/migrations",
         },
       ],

@@ -75,6 +75,8 @@ export function syntheticArticle(kind: 'en' | 'ar', revision = 1): ArticleDocume
 export interface SeedOptions {
   /** PBKDF2 iterations for the seeded admin passwords (keep low in tests for speed). */
   passwordIterations?: number;
+  /** Set false for shared environments: a known synthetic password must never exist outside local/test. Default true. */
+  includeAdmins?: boolean;
 }
 
 export async function seedSynthetic(db: Db, options: SeedOptions = {}): Promise<void> {
@@ -82,35 +84,36 @@ export async function seedSynthetic(db: Db, options: SeedOptions = {}): Promise<
   const hasher = createPasswordHasher(options.passwordIterations ?? 100_000);
   const passwordHash = await hasher.hash(SYNTHETIC_ADMIN_PASSWORD);
 
-  await db.insert(adminUsers).values([
-    {
-      id: IDS.owner,
-      email: 'owner@example.test',
-      passwordHash,
-      displayName: 'Synthetic Owner',
-      role: 'owner',
-      status: 'active',
-      createdAt: now,
-    },
-    {
-      id: IDS.editor,
-      email: 'editor@example.test',
-      passwordHash,
-      displayName: 'Synthetic Editor',
-      role: 'editor',
-      status: 'active',
-      createdAt: now,
-    },
-    {
-      id: IDS.analyst,
-      email: 'analyst@example.test',
-      passwordHash,
-      displayName: 'Synthetic Analyst',
-      role: 'analyst',
-      status: 'active',
-      createdAt: now,
-    },
-  ]);
+  if (options.includeAdmins !== false)
+    await db.insert(adminUsers).values([
+      {
+        id: IDS.owner,
+        email: 'owner@example.test',
+        passwordHash,
+        displayName: 'Synthetic Owner',
+        role: 'owner',
+        status: 'active',
+        createdAt: now,
+      },
+      {
+        id: IDS.editor,
+        email: 'editor@example.test',
+        passwordHash,
+        displayName: 'Synthetic Editor',
+        role: 'editor',
+        status: 'active',
+        createdAt: now,
+      },
+      {
+        id: IDS.analyst,
+        email: 'analyst@example.test',
+        passwordHash,
+        displayName: 'Synthetic Analyst',
+        role: 'analyst',
+        status: 'active',
+        createdAt: now,
+      },
+    ]);
 
   await db.insert(categories).values([
     { id: IDS.catAnimals, slug: 'animals', nameAr: 'حيوانات', nameEn: 'Animals', sortOrder: 1 },

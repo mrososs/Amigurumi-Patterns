@@ -10,3 +10,4 @@ JWT_AUDIENCE=amigurumi-app
 # Generate your own random values locally, e.g. `openssl rand -base64 48`
 JWT_SIGNING_KEY=replace-me-locally
 ADMIN_SESSION_PEPPER=replace-me-locally
+BETTER_AUTH_SECRET=replace-me-locally-at-least-32-characters

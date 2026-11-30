@@ -19,13 +19,14 @@ if (target !== 'staging') {
   );
 }
 
-// Strip // line comments so the JSONC parses (no block comments are used in the file).
+// JSONC: drop full-line // comments and trailing commas (Prettier adds them), then parse as JSON.
 const raw = readFileSync(fileURLToPath(new URL('../wrangler.jsonc', import.meta.url)), 'utf8');
 const config = JSON.parse(
   raw
     .split('\n')
     .map((line) => (line.trim().startsWith('//') ? '' : line))
-    .join('\n'),
+    .join('\n')
+    .replace(/,(\s*[}\]])/g, '$1'),
 );
 
 if (config.account_id !== AMIGURUMI_ACCOUNT_ID) {

@@ -11,7 +11,7 @@
     "db:migrate:local": "wrangler d1 migrations apply DB --local",
     "db:seed:local": "tsx scripts/seed-local.ts",
     "cf-typegen": "wrangler types",
-    "check:deploy": "node scripts/deploy-guard.mjs",
+    "check:deploy": "node scripts/deploy-guard.mjs staging",
     "deploy:staging": "node scripts/deploy-guard.mjs staging && wrangler deploy --env staging"
   },
   "dependencies": {
