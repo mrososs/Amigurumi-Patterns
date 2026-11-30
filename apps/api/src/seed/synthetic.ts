@@ -129,13 +129,14 @@ export async function seedSynthetic(db: Db, options: SeedOptions = {}): Promise<
     { id: IDS.tagGift, slug: 'gift', nameAr: 'هدية', nameEn: 'Gift' },
   ]);
 
-  // Media rows exist without R2 objects: enough for catalogue tests. Upload-flow tests create their own.
+  // Media rows only. The image FILES for local development are written to R2 by scripts/seed-local.ts (generated from code,
+  // see scripts/lib/synthetic-png.ts); unit tests do not need files, upload-flow tests create their own.
   await db.insert(mediaAssets).values([
     {
       id: IDS.mediaCover,
-      r2Key: 'media/test/cover.jpg',
-      fileName: 'cover.jpg',
-      mimeType: 'image/jpeg',
+      r2Key: 'media/test/cover.png',
+      fileName: 'cover.png',
+      mimeType: 'image/png',
       bytes: 1000,
       width: 960,
       height: 1200,
@@ -148,9 +149,9 @@ export async function seedSynthetic(db: Db, options: SeedOptions = {}): Promise<
     },
     {
       id: IDS.mediaDraft,
-      r2Key: 'media/test/draft.jpg',
-      fileName: 'draft.jpg',
-      mimeType: 'image/jpeg',
+      r2Key: 'media/test/draft.png',
+      fileName: 'draft.png',
+      mimeType: 'image/png',
       bytes: 1000,
       width: 960,
       height: 1200,
