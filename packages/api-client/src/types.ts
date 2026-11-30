@@ -42,6 +42,10 @@ export interface ApiRequest {
   params: Record<string, string>;
   query: Record<string, unknown>;
   body: unknown;
+  /** Raw bytes to send instead of a JSON body (avatar and media uploads). */
+  rawBody?: { data: Blob; contentType: string };
+  /** `blob` when the operation answers with image bytes (avatar, media). Errors are still JSON. */
+  expect?: 'json' | 'blob';
   /** Bearer token for reader routes. Never set for admin routes (cookie session). */
   accessToken: string | null;
   kind: 'public' | 'user' | 'admin';
@@ -49,7 +53,11 @@ export interface ApiRequest {
 
 export interface ApiResponse {
   status: number;
+  /** Parsed JSON, or a `Blob` for successful raw downloads. */
   body: unknown;
+  contentType?: string | null;
+  /** Seconds from the `Retry-After` header (429/503), when the server sent one. */
+  retryAfterSeconds?: number;
 }
 
 /** One function between the client and the world: real HTTP, or the in-browser mock. */

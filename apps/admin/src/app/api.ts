@@ -7,6 +7,7 @@ import {
   type ApiClient,
 } from '@amigurumi/api-client';
 import { env } from './env.ts';
+import { guardAdminClient } from './session-expiry.ts';
 
 export function createQueryClient(): QueryClient {
   return new QueryClient({
@@ -15,7 +16,7 @@ export function createQueryClient(): QueryClient {
         staleTime: 30_000,
         refetchOnWindowFocus: false,
         retry: (count, error) =>
-          isApiClientError(error) && error.code === 'network' ? count < 2 : false,
+          isApiClientError(error) && error.code === 'network' ? count < 1 : false,
       },
     },
   });
@@ -28,10 +29,13 @@ export function createQueryClient(): QueryClient {
 export async function installApi(
   app: App,
 ): Promise<{ client: ApiClient; queryClient: QueryClient }> {
-  const client = await createApiClientFromEnv(env, {
-    clientKind: 'admin',
-    validateResponses: import.meta.env.DEV,
-  });
+  // A 401 on any admin call mid-session ends the session in the UI (see session-expiry.ts).
+  const client = guardAdminClient(
+    await createApiClientFromEnv(env, {
+      clientKind: 'admin',
+      validateResponses: import.meta.env.DEV,
+    }),
+  );
   const queryClient = createQueryClient();
   provideApiClient(app, client);
   app.use(VueQueryPlugin, { queryClient });

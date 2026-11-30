@@ -2,6 +2,7 @@ import { createApp, defineComponent, h, type App } from 'vue';
 import { QueryClient, VueQueryPlugin } from '@tanstack/vue-query';
 import { createPinia, type Pinia } from 'pinia';
 import {
+  ApiClientError,
   createApiClient,
   provideApiClient,
   type ApiRequest,
@@ -12,7 +13,8 @@ import { createAppI18n } from '@amigurumi/localization';
 
 /** Test helpers: mount a composable inside a real app with Pinia, TanStack Query, vue-i18n and a fake API transport. */
 
-export type FakeHandler = (request: ApiRequest) => ApiResponse | undefined;
+/** Return a response, `'network'` to simulate a lost connection, or nothing for a 404. */
+export type FakeHandler = (request: ApiRequest) => ApiResponse | 'network' | undefined;
 
 export function errorBody(code: string) {
   return { error: { code, message: code, requestId: 'req_test' } };
@@ -22,7 +24,10 @@ export function createFakeApi(handler: FakeHandler) {
   const requests: ApiRequest[] = [];
   const transport: Transport = (request) => {
     requests.push(request);
-    return Promise.resolve(handler(request) ?? { status: 404, body: errorBody('not_found') });
+    const answer = handler(request);
+    if (answer === 'network')
+      return Promise.reject(new ApiClientError({ code: 'network', status: 0 }));
+    return Promise.resolve(answer ?? { status: 404, body: errorBody('not_found') });
   };
   return { requests, transport };
 }

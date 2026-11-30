@@ -2,7 +2,7 @@
 import { computed } from 'vue';
 import { RouterLink } from 'vue-router';
 import { useI18n } from 'vue-i18n';
-import { Eye, Pencil, EyeOff, Trash2, TriangleAlert } from '@lucide/vue';
+import { Archive, ArchiveRestore, Eye, EyeOff, Pencil, Trash2, TriangleAlert } from '@lucide/vue';
 import { AgBadge, PhotoImage } from '@amigurumi/ui';
 import { ICON_STROKE, iconSizes } from '@amigurumi/design-tokens';
 import DataTable from '../../../shared/ui/DataTable.vue';
@@ -19,8 +19,6 @@ const props = defineProps<{
   sort: SortState;
   /** category id -> display name in the interface language */
   categoryNames: ReadonlyMap<string, string>;
-  /** media ids whose licence is not confirmed */
-  flaggedMedia: ReadonlySet<string>;
   canEdit: boolean;
   canDelete: boolean;
 }>();
@@ -29,6 +27,8 @@ const emit = defineEmits<{
   sort: [key: PatternSortKey];
   delete: [row: PatternRow];
   unpublish: [row: PatternRow];
+  archive: [row: PatternRow];
+  restore: [row: PatternRow];
 }>();
 
 const { t } = useI18n();
@@ -59,8 +59,29 @@ function views(row: PatternRow): string {
     : t('adminPatterns.noViews');
 }
 
-function hasLicenceWarning(row: PatternRow): boolean {
-  return row.coverMediaId !== null && props.flaggedMedia.has(row.coverMediaId);
+/**
+ * Licence of the cover photo, from `MediaRef.licenseStatus`. An absent status means UNKNOWN (older servers),
+ * and unknown is never treated as confirmed.
+ */
+function licenceWarning(row: PatternRow): 'unconfirmed' | 'unknown' | null {
+  if (!row.cover) return null;
+  const status = row.cover.licenseStatus;
+  if (status === undefined) return 'unknown';
+  return status === 'confirmed' ? null : 'unconfirmed';
+}
+
+function licenceText(row: PatternRow): string {
+  return licenceWarning(row) === 'unknown'
+    ? t('adminPatterns.licence.rowUnknown')
+    : t('adminPatterns.licence.rowWarning');
+}
+
+function canArchive(row: PatternRow): boolean {
+  return props.canEdit && row.status !== 'archived';
+}
+
+function canRestore(row: PatternRow): boolean {
+  return props.canEdit && row.status === 'archived';
 }
 
 function canUnpublish(row: PatternRow): boolean {
@@ -94,11 +115,11 @@ function canUnpublish(row: PatternRow): boolean {
           <div class="adm-cell-title__meta">/{{ row.slug }}</div>
         </div>
         <span
-          v-if="hasLicenceWarning(row)"
+          v-if="licenceWarning(row)"
           class="pcell__warn"
-          :title="t('adminPatterns.licence.rowWarning')"
+          :title="licenceText(row)"
           role="img"
-          :aria-label="t('adminPatterns.licence.rowWarning')"
+          :aria-label="licenceText(row)"
         >
           <TriangleAlert :size="iconSizes.inline" :stroke-width="ICON_STROKE" />
         </span>
@@ -139,7 +160,7 @@ function canUnpublish(row: PatternRow): boolean {
           <Pencil :size="iconSizes.inline + 1" :stroke-width="ICON_STROKE" />
         </RouterLink>
         <RowMenu
-          v-if="canUnpublish(row) || canDelete"
+          v-if="canUnpublish(row) || canArchive(row) || canRestore(row) || canDelete"
           :label="t('adminPatterns.actions.more', { title: row.title })"
         >
           <button
@@ -151,6 +172,30 @@ function canUnpublish(row: PatternRow): boolean {
           >
             <EyeOff :size="iconSizes.inline + 1" :stroke-width="ICON_STROKE" aria-hidden="true" />
             {{ t('adminPatterns.actions.unpublish') }}
+          </button>
+          <button
+            v-if="canArchive(row)"
+            type="button"
+            role="menuitem"
+            class="adm-menu-item"
+            @click="emit('archive', row)"
+          >
+            <Archive :size="iconSizes.inline + 1" :stroke-width="ICON_STROKE" aria-hidden="true" />
+            {{ t('adminPatterns.actions.archive') }}
+          </button>
+          <button
+            v-if="canRestore(row)"
+            type="button"
+            role="menuitem"
+            class="adm-menu-item"
+            @click="emit('restore', row)"
+          >
+            <ArchiveRestore
+              :size="iconSizes.inline + 1"
+              :stroke-width="ICON_STROKE"
+              aria-hidden="true"
+            />
+            {{ t('adminPatterns.actions.restore') }}
           </button>
           <button
             v-if="canDelete"

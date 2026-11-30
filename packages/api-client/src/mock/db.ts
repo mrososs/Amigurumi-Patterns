@@ -1,6 +1,7 @@
 import type {
   AdPlacement,
   AdminUser,
+  AppSettings,
   AnalyticsEvent,
   Favorite,
   Highlight,
@@ -59,6 +60,20 @@ export interface PendingUpload {
   mimeType: MediaAsset['mimeType'];
   bytes: number;
   createdAt: string;
+  /** Set once the bytes arrived through `adminUploadMediaContent`; completing earlier answers 422. */
+  received: boolean;
+}
+
+/** An image the mock stored: the bytes and the type they were sent with. */
+export interface StoredImage {
+  blob: Blob;
+  contentType: string;
+}
+
+export interface VerificationToken {
+  userId: string;
+  expiresAt: number;
+  used: boolean;
 }
 
 export interface AdminSessionState {
@@ -67,6 +82,7 @@ export interface AdminSessionState {
   createdAt: string;
   lastUsedAt: string;
   expiresAt: string;
+  revokedAt: string | null;
 }
 
 /** Everything the in-memory API starts from. `createSeed()` builds the default; tests may edit a copy. */
@@ -87,6 +103,7 @@ export interface MockSeed {
   notifications: Owned<Notification>[];
   readingPrefs: Record<string, ReadingPreferences>;
   notificationPrefs: Record<string, NotificationPreferences>;
+  settings: AppSettings;
 }
 
 export interface MockDb {
@@ -103,7 +120,13 @@ export interface MockDb {
   accessTokens: Map<string, StoredAccessToken>;
   refreshTokens: Map<string, StoredRefreshToken>;
   resetTokens: Map<string, { userId: string; expiresAt: number; used: boolean }>;
+  verificationTokens: Map<string, VerificationToken>;
+  /** Timestamps (epoch ms) of recent `resendVerification` calls per reader, for the 3-per-minute limit. */
+  verificationResends: Map<string, number[]>;
+  /** The session this transport's "cookie" holds. Other entries of `adminSessions` are other browsers. */
   adminSession: AdminSessionState | null;
+  adminSessions: AdminSessionState[];
+  settings: AppSettings;
 
   favorites: Owned<Favorite>[];
   progress: Owned<ReadingProgress>[];
@@ -116,6 +139,11 @@ export interface MockDb {
   devices: Map<string, { token: string; locale: 'ar' | 'en'; updatedAt: string }>;
 
   uploads: Map<string, PendingUpload>;
+  /** Reader avatars by user id, and library image bytes by media id (uploads). Memory only. */
+  avatars: Map<string, StoredImage>;
+  mediaContent: Map<string, StoredImage>;
+  /** Secret that signs upload targets, so only this mock's own targets are accepted. */
+  uploadSecret: string;
   /** Anonymous usage events received by `ingestAnalytics` (capped). */
   analyticsEvents: AnalyticsEvent[];
 
@@ -152,7 +180,11 @@ export function createMockDb(seed: MockSeed = createSeed()): MockDb {
     accessTokens: new Map(),
     refreshTokens: new Map(),
     resetTokens: new Map(),
+    verificationTokens: new Map(),
+    verificationResends: new Map(),
     adminSession: null,
+    adminSessions: [],
+    settings: copy.settings,
     favorites: copy.favorites,
     progress: copy.progress,
     highlights: copy.highlights,
@@ -163,6 +195,9 @@ export function createMockDb(seed: MockSeed = createSeed()): MockDb {
     notificationPrefs: new Map(Object.entries(copy.notificationPrefs)),
     devices: new Map(),
     uploads: new Map(),
+    avatars: new Map(),
+    mediaContent: new Map(),
+    uploadSecret: Math.random().toString(16).slice(2).padEnd(16, '0'),
     analyticsEvents: [],
     nextId() {
       idCounter += 1;

@@ -44,6 +44,11 @@ const licenceOptions = computed<FilterOption[]>(() => [
   ...LICENSE_STATUSES.map((s) => ({ value: s, label: t(`adminMedia.licence.${licenceKey(s)}`) })),
 ]);
 
+const usageOptions = computed<FilterOption[]>(() => [
+  { value: 'all', label: t('adminMedia.filters.all') },
+  { value: 'unused', label: t('adminMedia.filters.unused') },
+]);
+
 function openUpload(file: File | null = null) {
   if (!session.canEdit) return;
   flow.reset();
@@ -124,6 +129,12 @@ async function onConfirmDelete() {
         @update:model-value="
           library.filters.license = LICENSE_STATUSES.find((s) => s === $event) ?? ''
         "
+      />
+      <FilterSelect
+        :label="t('adminMedia.filters.usage')"
+        :options="usageOptions"
+        :model-value="library.filters.unused ? 'unused' : 'all'"
+        @update:model-value="library.filters.unused = $event === 'unused'"
       />
       <span class="adm-filters__spacer" />
       <div class="views" role="group" :aria-label="t('adminMedia.view.label')">

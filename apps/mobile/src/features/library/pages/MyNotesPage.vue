@@ -14,7 +14,7 @@ import { useRouter } from 'vue-router';
 import { useI18n } from 'vue-i18n';
 import type { HighlightColor, StickyNote } from '@amigurumi/contracts';
 import { ICON_STROKE, iconSizes } from '@amigurumi/design-tokens';
-import { AgBadge, AgButton, AgSkeleton, PhotoImage, StatePanel } from '@amigurumi/ui';
+import { AgButton, AgSkeleton, StatePanel } from '@amigurumi/ui';
 import { useSessionStore } from '../../../stores/session.ts';
 import IconButton from '../../reader/components/IconButton.vue';
 import NoteCard from '../../reader/components/NoteCard.vue';
@@ -22,10 +22,13 @@ import NoteEditorSheet from '../../reader/components/NoteEditorSheet.vue';
 import { useLocaleFormat } from '../../reader/composables/useLocaleFormat.ts';
 import { useToast } from '../../reader/composables/useToast.ts';
 import { friendlyDate } from '../../reader/lib/dates.ts';
+import { writeErrorKey } from '../../reader/lib/writeErrors.ts';
 import { readerLocation } from '../../reader/lib/deepLink.ts';
-import { imageSource } from '../../reader/lib/media.ts';
 import { useAllNotes, useKnownPatterns, useNoteMutations } from '../api.ts';
+import NoteGroupHeader from '../components/NoteGroupHeader.vue';
+import { usePatternLookup } from '../composables/usePatternLookup.ts';
 import { groupNotesByPattern } from '../lib/notes.ts';
+import type { PatternBrief } from '../lib/patternLookup.ts';
 import '../../reader/reader.css';
 
 const { t } = useI18n();
@@ -40,9 +43,23 @@ const notes = useAllNotes(signedIn);
 const known = useKnownPatterns(signedIn);
 const mutations = useNoteMutations();
 
+// Titles: the library lists first, then lazily (4 at a time, each once) for patterns that are not in them.
+const patternIds = computed(() => [
+  ...new Set((notes.data.value?.items ?? []).map((n) => n.patternId)),
+]);
+const lookup = usePatternLookup(patternIds, known.byId);
+const titles = computed(() => {
+  const map = new Map<string, PatternBrief>();
+  for (const id of patternIds.value) {
+    const entry = lookup.resolve(id);
+    if (entry?.state === 'ready') map.set(id, entry.pattern);
+  }
+  return map;
+});
+
 const search = ref('');
 const groups = computed(() =>
-  groupNotesByPattern(notes.data.value?.items ?? [], search.value, known.byId.value),
+  groupNotesByPattern(notes.data.value?.items ?? [], search.value, titles.value),
 );
 const total = computed(() => notes.data.value?.items.length ?? 0);
 const dayLabels = computed(() => ({ today: t('time.today'), yesterday: t('time.yesterday') }));
@@ -81,8 +98,8 @@ async function saveEdit(value: { body: string; color: HighlightColor }): Promise
     });
     editing.value = null;
     toast.show(t('reader.toast.noteSaved'));
-  } catch {
-    toast.show(t('reader.toast.saveFailed'), 'error');
+  } catch (error) {
+    toast.show(t(writeErrorKey(error)), 'error');
   }
 }
 
@@ -90,8 +107,8 @@ async function confirmDelete(note: StickyNote): Promise<void> {
   try {
     await mutations.remove.mutateAsync({ params: { id: note.id } });
     toast.show(t('reader.toast.noteDeleted'));
-  } catch {
-    toast.show(t('reader.toast.saveFailed'), 'error');
+  } catch (error) {
+    toast.show(t(writeErrorKey(error)), 'error');
   }
 }
 const alertButtons = computed(() => [
@@ -170,23 +187,13 @@ const alertButtons = computed(() => [
           <StatePanel v-else-if="groups.length === 0" :title="t('library.notes.noMatch')" />
 
           <section v-for="group in groups" :key="group.patternId" class="ag-mn__group">
-            <header class="ag-mn__group-head">
-              <span class="ag-mn__thumb">
-                <PhotoImage
-                  :src="
-                    imageSource(group.pattern?.cover, group.pattern?.locale ?? 'en', '', 480)?.src
-                  "
-                  :alt="group.pattern?.title ?? ''"
-                  ratio="1 / 1"
-                />
-              </span>
-              <h2 class="ag-mn__group-title">
-                {{ group.pattern?.title ?? t('library.notes.unknownPattern') }}
-              </h2>
-              <AgBadge>{{
+            <NoteGroupHeader
+              :entry="lookup.resolve(group.patternId)"
+              :count-label="
                 t('library.notes.count', { n: fmt.number(group.notes.length) }, group.notes.length)
-              }}</AgBadge>
-            </header>
+              "
+              @retry="lookup.retry(group.patternId)"
+            />
             <div class="ag-mn__cards">
               <NoteCard
                 v-for="note in group.notes"
@@ -196,7 +203,9 @@ const alertButtons = computed(() => [
                 :quote="note.anchor.quote"
                 :body="note.body"
                 :date-label="when(note)"
-                status="exact"
+                :status="
+                  lookup.resolve(group.patternId)?.state === 'unavailable' ? 'unavailable' : 'exact'
+                "
                 :quote-locale="group.pattern?.locale ?? 'en'"
                 @jump="jump(note)"
                 @edit="editing = note"

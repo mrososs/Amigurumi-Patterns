@@ -2,6 +2,8 @@
 import { computed, nextTick, reactive, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { AgBadge, AgButton } from '@amigurumi/ui';
+import UploadDialog from '../../media/components/UploadDialog.vue';
+import { useMediaUpload } from '../../media/composables/useMediaUpload.ts';
 import type { LicenseStatus, Locale, MediaAsset } from '@amigurumi/contracts';
 import {
   useMediaCatalog,
@@ -11,6 +13,7 @@ import {
 import { useApiClient } from '@amigurumi/api-client';
 import { debounce } from '../composables/debounce.ts';
 import { licenseTone } from '../model/license.ts';
+import { deliveryUrl } from '../model/mediaMap.ts';
 import EditorDialog from './EditorDialog.vue';
 import PrototypeNote from './PrototypeNote.vue';
 
@@ -29,6 +32,11 @@ const emit = defineEmits<{
 
 const { t } = useI18n();
 const catalog = useMediaCatalog(useApiClient(), props.registry);
+/** "Upload new image" reuses the media library's three-step upload flow. */
+const upload = useMediaUpload();
+const uploadOpen = ref(false);
+/** Thumbnails whose file cannot be read: a labelled placeholder instead of a broken image. */
+const brokenThumbs = reactive(new Set<string>());
 
 const query = reactive<MediaQuery>({ search: '', license: '' });
 const chosen = ref<MediaAsset | null>(null);
@@ -53,7 +61,21 @@ watch(() => [query.search, query.license], reload);
 const altMissing = computed(() => alt.value.trim() === '');
 
 function thumb(asset: MediaAsset): string | undefined {
-  return [...asset.variants].sort((a, b) => a.width - b.width)[0]?.url;
+  return deliveryUrl(asset.variants, 0) ?? undefined;
+}
+
+function startUpload() {
+  upload.reset();
+  uploadOpen.value = true;
+}
+
+/** The upload dialog closed: a finished upload is registered and picked like any library photo. */
+function onUploadClosed() {
+  uploadOpen.value = false;
+  const uploaded = upload.step.value === 'done' ? upload.asset.value : null;
+  if (uploaded) props.registry.register([uploaded]);
+  void catalog.load(query, true);
+  if (uploaded) pick(uploaded);
 }
 
 function suggestedAlt(asset: MediaAsset): string {
@@ -106,6 +128,9 @@ const licenseOptions: readonly LicenseStatus[] = [
           :aria-label="t('adminEditor.picker.search')"
           data-autofocus
         />
+        <AgButton variant="secondary" class="ed-picker__upload" @click="startUpload">
+          {{ t('adminEditor.picker.upload') }}
+        </AgButton>
         <select
           v-model="query.license"
           class="ed-input"
@@ -137,7 +162,13 @@ const licenseOptions: readonly LicenseStatus[] = [
             :aria-label="`${asset.fileName}, ${t(`adminEditor.license.${asset.license.status}`)}`"
             @click="pick(asset)"
           >
-            <img v-if="thumb(asset)" :src="thumb(asset)" alt="" loading="lazy" />
+            <img
+              v-if="thumb(asset) && !brokenThumbs.has(asset.id)"
+              :src="thumb(asset)"
+              alt=""
+              loading="lazy"
+              @error="brokenThumbs.add(asset.id)"
+            />
             <span v-else class="ed-picker__noimg">{{ t('adminEditor.image.unavailable') }}</span>
             <span class="ed-picker__badge">
               <AgBadge :tone="licenseTone(asset.license.status)">
@@ -202,7 +233,9 @@ const licenseOptions: readonly LicenseStatus[] = [
       </div>
     </form>
 
-    <template v-if="!chosen" #footer>
+    <UploadDialog :open="uploadOpen" :flow="upload" @close="onUploadClosed" />
+
+    <template v-if="!chosen && upload.prototype" #footer>
       <PrototypeNote :text="t('adminEditor.prototype.media')" />
     </template>
   </EditorDialog>

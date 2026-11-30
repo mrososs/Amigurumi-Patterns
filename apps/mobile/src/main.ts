@@ -19,7 +19,9 @@ import { createAppI18n } from '@amigurumi/localization';
 import App from './App.vue';
 import { installApi } from './app/api.ts';
 import { createAppRouter } from './app/router.ts';
+import { handleSessionLost } from './features/auth/composables/sessionLost.ts';
 import { usePreferencesStore } from './stores/preferences.ts';
+import { useSessionStore } from './stores/session.ts';
 import { watch } from 'vue';
 
 async function bootstrap() {
@@ -38,11 +40,17 @@ async function bootstrap() {
   );
 
   const router = createAppRouter();
-  await installApi(app, {
+  let clearCache = () => undefined;
+  const installed = await installApi(app, {
     onSessionLost: () => {
-      void router.replace('/auth/login');
+      void handleSessionLost(router, useSessionStore(pinia), () => {
+        clearCache();
+      });
     },
   });
+  clearCache = () => {
+    installed.queryClient.clear();
+  };
 
   // `md` mode everywhere: one consistent Material look, independent of the device.
   app.use(IonicVue, { mode: 'md', rippleEffect: true });

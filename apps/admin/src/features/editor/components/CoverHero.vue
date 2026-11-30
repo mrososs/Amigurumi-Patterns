@@ -1,11 +1,12 @@
 <script setup lang="ts">
-import { computed } from 'vue';
+import { computed, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { Image, Trash2 } from '@lucide/vue';
 import { ICON_STROKE } from '@amigurumi/design-tokens';
 import { AgBadge, AgButton } from '@amigurumi/ui';
 import { useEditorContext } from '../composables/context.ts';
 import { licenseTone } from '../model/license.ts';
+import { deliveryUrl } from '../model/mediaMap.ts';
 
 defineEmits<{ pick: [] }>();
 const { t } = useI18n();
@@ -14,12 +15,17 @@ const { draft, registry, canEdit } = useEditorContext();
 const media = computed(() =>
   draft.form.coverMediaId ? registry.refs.value[draft.form.coverMediaId] : undefined,
 );
+/** No licence on record = unknown, shown as such and never as confirmed. */
 const license = computed(() =>
-  draft.form.coverMediaId ? registry.licenses.value[draft.form.coverMediaId] : undefined,
+  draft.form.coverMediaId
+    ? (registry.licenses.value[draft.form.coverMediaId] ?? 'unknown')
+    : undefined,
 );
-const src = computed(() => {
-  const variants = [...(media.value?.variants ?? [])].sort((a, b) => a.width - b.width);
-  return (variants.find((v) => v.width >= 960) ?? variants[variants.length - 1])?.url;
+const src = computed(() => deliveryUrl(media.value?.variants, 960));
+/** The cover file cannot be read (deleted, 404): a labelled placeholder, never a broken image. */
+const failed = ref(false);
+watch(src, () => {
+  failed.value = false;
 });
 const fileName = computed(() =>
   draft.form.coverMediaId ? registry.assets.value[draft.form.coverMediaId]?.fileName : undefined,
@@ -29,7 +35,7 @@ const fileName = computed(() =>
 <template>
   <div class="ed-cover" :class="{ 'is-empty': !draft.form.coverMediaId }">
     <template v-if="draft.form.coverMediaId">
-      <img v-if="src" class="ed-cover__img" :src="src" alt="" />
+      <img v-if="src && !failed" class="ed-cover__img" :src="src" alt="" @error="failed = true" />
       <div v-else class="ed-cover__missing">{{ t('adminEditor.image.unavailable') }}</div>
       <div class="ed-cover__info">
         <AgBadge v-if="license" :tone="licenseTone(license)">

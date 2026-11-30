@@ -1,3 +1,5 @@
+import { mockPutUpload } from './upload.ts';
+import { imageBlob } from './testkit.ts';
 import { describe, expect, it } from 'vitest';
 import { createKit, expectApiError, idOf, signInAdmin } from './testkit.ts';
 
@@ -63,6 +65,12 @@ describe('admin taxonomy and media', () => {
       body: { fileName: 'my-photo.jpg', mimeType: 'image/jpeg', bytes: 5000 },
     });
     expect(target.method).toBe('PUT');
+    const put = await mockPutUpload(
+      target.uploadUrl,
+      target.headers,
+      imageBlob(5000, 'image/jpeg'),
+    );
+    expect(put.ok).toBe(true);
     const asset = await kit.client.call('adminCompleteMediaUpload', {
       params: { id: target.mediaId },
       body: { altText: { en: 'Mine' }, licenseStatus: 'pending-confirmation', licenseSource: 'Me' },

@@ -15,7 +15,7 @@ const props = defineProps<{
   signedIn: boolean;
   sync: PreferencesSyncState;
 }>();
-const emit = defineEmits<{ change: [patch: Partial<ReadingSettings>]; close: [] }>();
+const emit = defineEmits<{ change: [patch: Partial<ReadingSettings>]; close: []; retry: [] }>();
 const { t } = useI18n();
 
 const status = computed(() => {
@@ -45,6 +45,9 @@ const status = computed(() => {
       role="status"
     >
       {{ status }}
+      <button v-if="sync === 'failed'" type="button" class="ag-appear-retry" @click="emit('retry')">
+        {{ t('reader.appearance.retry') }}
+      </button>
     </p>
   </BottomSheet>
 </template>
@@ -56,6 +59,19 @@ const status = computed(() => {
   line-height: 1.5;
   text-align: center;
   color: var(--ag-mut);
+}
+.ag-appear-retry {
+  min-block-size: 44px;
+  margin-inline-start: 8px;
+  padding-inline: 12px;
+  border: 1px solid currentColor;
+  border-radius: 22px;
+  background: transparent;
+  color: inherit;
+  font-family: var(--ag-font-ui);
+  font-size: 12.5px;
+  font-weight: 800;
+  cursor: pointer;
 }
 .ag-appear-status.is-error {
   color: var(--ag-error);

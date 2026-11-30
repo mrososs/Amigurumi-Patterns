@@ -1,4 +1,4 @@
-import type { OperationId, Paginated } from '@amigurumi/contracts';
+import type { JsonOperationId, Paginated } from '@amigurumi/contracts';
 import { fail, type Handler, type HandlerContext, type MockSession, type Reply } from '../types.ts';
 
 export function paginate<T>(items: readonly T[], page: number, pageSize: number): Paginated<T> {
@@ -28,7 +28,7 @@ export function asAdmin(session: MockSession | null): AdminSession | null {
 export const unauthenticated = () => fail('unauthenticated', 'Sign in required');
 
 /** Wraps a handler that needs a signed-in reader. The transport already enforces this; this narrows the type. */
-export function withUser<Id extends OperationId>(
+export function withUser<Id extends JsonOperationId>(
   fn: (ctx: HandlerContext<Id>, me: UserSession) => Reply<Id>,
 ): Handler<Id> {
   return (ctx) => {
@@ -38,7 +38,7 @@ export function withUser<Id extends OperationId>(
 }
 
 /** Same for administrators. */
-export function withAdmin<Id extends OperationId>(
+export function withAdmin<Id extends JsonOperationId>(
   fn: (ctx: HandlerContext<Id>, admin: AdminSession) => Reply<Id>,
 ): Handler<Id> {
   return (ctx) => {

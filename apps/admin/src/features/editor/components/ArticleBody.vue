@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue';
+import { computed, ref, watchEffect } from 'vue';
 import { EditorContent } from '@tiptap/vue-3';
 import type { Editor } from '@tiptap/vue-3';
 import { useEditorContext } from '../composables/context.ts';
@@ -11,7 +11,9 @@ import MediaPickerDialog from './MediaPickerDialog.vue';
 const props = defineProps<{ editor: Editor }>();
 const { draft, registry, canEdit } = useEditorContext();
 
-props.editor.setEditable(canEdit);
+watchEffect(() => {
+  props.editor.setEditable(canEdit.value);
+});
 
 const surface = computed(() => editorSurfaceVars(draft.form.locale));
 const linkOpen = ref(false);
@@ -19,7 +21,7 @@ const linkHref = ref<string | null>(null);
 const imageOpen = ref(false);
 
 function openLink() {
-  if (!canEdit) return;
+  if (!canEdit.value) return;
   const href: unknown = props.editor.getAttributes('link').href;
   linkHref.value = typeof href === 'string' ? href : null;
   linkOpen.value = true;

@@ -10,7 +10,7 @@ defineProps<{
   busy: boolean;
   error: string | null;
 }>();
-defineEmits<{ confirm: []; cancel: []; unpublish: [] }>();
+defineEmits<{ confirm: []; cancel: []; archive: [] }>();
 
 const { t } = useI18n();
 </script>
@@ -30,13 +30,13 @@ const { t } = useI18n();
     <template #tip>{{ t('adminPatterns.delete.tip') }}</template>
     <template #actions>
       <AgButton
-        v-if="target && (target.status === 'published' || target.status === 'scheduled')"
+        v-if="target && target.status !== 'archived'"
         variant="ghost"
         class="adm-btn adm-btn--soft"
         :disabled="busy"
-        @click="$emit('unpublish')"
+        @click="$emit('archive')"
       >
-        {{ t('adminPatterns.delete.unpublishInstead') }}
+        {{ t('adminPatterns.delete.archiveInstead') }}
       </AgButton>
     </template>
   </ConfirmDialog>

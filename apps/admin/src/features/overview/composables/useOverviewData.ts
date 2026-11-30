@@ -1,5 +1,5 @@
 import { computed } from 'vue';
-import { useApiQuery } from '@amigurumi/api-client';
+import { useApiQuery, useInvalidate } from '@amigurumi/api-client';
 import { usePatternCounts } from '../../../shared/composables/usePatternCounts.ts';
 import { useAdminSessionStore } from '../../../stores/session.ts';
 
@@ -10,6 +10,7 @@ export function useOverviewData() {
   const session = useAdminSessionStore();
   const canSeeAnalytics = session.role === 'owner' || session.role === 'analyst';
 
+  const invalidate = useInvalidate();
   const counts = usePatternCounts();
   const readers = useApiQuery('adminListUsers', { query: { pageSize: 1 } });
   const arPatterns = useApiQuery('adminListPatterns', { query: { pageSize: 1, locale: 'ar' } });
@@ -44,7 +45,16 @@ export function useOverviewData() {
     }));
   });
 
+  /** True when the headline numbers could not be loaded: the page shows a retry instead of endless skeletons. */
+  const loadFailed = computed(
+    () => (readers.isError.value || recent.isError.value) && !recent.data.value,
+  );
+  const retry = () =>
+    invalidate('adminListPatterns', 'adminListUsers', 'adminAnalyticsOverview', 'adminGetSettings');
+
   return {
+    loadFailed,
+    retry,
     canSeeAnalytics,
     counts,
     readers,

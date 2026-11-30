@@ -67,3 +67,13 @@ ion-header.ag-flat-header {
 ion-header.ag-flat-header::after {
   display: none;
 }
+
+/* Temporary article-search matches (CSS Custom Highlight API; the class is the fallback for older WebViews). */
+::highlight(ag-search) {
+  background-color: var(--ag-hl-yellow);
+  color: var(--ag-ink);
+}
+.ag-article .ag-search-hit {
+  background: color-mix(in srgb, var(--ag-hl-yellow) 55%, transparent);
+  border-radius: 4px;
+}

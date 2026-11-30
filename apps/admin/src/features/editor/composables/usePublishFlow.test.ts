@@ -1,5 +1,4 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { ref } from 'vue';
 import type { JSONContent } from '@tiptap/core';
 import {
   article as buildArticle,
@@ -10,7 +9,14 @@ import type { AdminPattern, LicenseStatus } from '@amigurumi/contracts';
 import { checkArticle } from '../model/issues.ts';
 import { editorJsonToArticle } from '../model/toArticle.ts';
 import { apiError, applyUpdate, createFakeApi, ok } from '../testing/fakeTransport.ts';
-import { BLOCKED_ID, CHECK_ID, COVER_ID, IMAGE_ID, samplePattern } from '../testing/fixtures.ts';
+import {
+  BLOCKED_ID,
+  CHECK_ID,
+  COVER_ID,
+  IMAGE_ID,
+  registryWith,
+  samplePattern,
+} from '../testing/fixtures.ts';
 import { usePatternDraft, type PatternDraft } from './usePatternDraft.ts';
 import { scheduleToIso, usePublishFlow } from './usePublishFlow.ts';
 
@@ -53,7 +59,7 @@ function setup(options: {
     client: api.client,
     draft,
     getArticleJson: () => json,
-    licenseById: ref(options.licenses ?? { [COVER_ID]: 'confirmed' }),
+    registry: registryWith(options.licenses ?? { [COVER_ID]: 'confirmed' }),
     notify,
   });
   return { api, draft, flow, notify, pattern };
@@ -123,7 +129,7 @@ describe('publish checklist', () => {
       client: api.client,
       draft,
       getArticleJson: () => json,
-      licenseById: ref({ [COVER_ID]: 'confirmed', [IMAGE_ID]: 'confirmed' }),
+      registry: registryWith({ [COVER_ID]: 'confirmed', [IMAGE_ID]: 'confirmed' }),
       notify: vi.fn(),
     });
     await flow.show();
@@ -159,6 +165,9 @@ describe('publish checklist', () => {
     await warned.flow.show();
     expect(level(warned.flow, 'blocked')).toBe('pass');
     expect(level(warned.flow, 'licence')).toBe('warn');
+    // A warning needs an explicit acknowledgement before publishing is possible.
+    expect(warned.flow.blocked.value).toBe(true);
+    warned.flow.licenceAck.value = true;
     expect(warned.flow.blocked.value).toBe(false);
   });
 

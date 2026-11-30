@@ -9,20 +9,22 @@ import {
   onIonViewWillLeave,
   useIonRouter,
 } from '@ionic/vue';
-import { useRoute } from 'vue-router';
+import { useRoute, useRouter } from 'vue-router';
 import { useI18n } from 'vue-i18n';
 import { ArticleRenderer } from '@amigurumi/article-renderer';
-import { extractToc, listTextBlocks } from '@amigurumi/article-schema';
+import { extractToc } from '@amigurumi/article-schema';
 import type { ReadingSettings } from '@amigurumi/design-tokens';
 import { AgButton, StatePanel } from '@amigurumi/ui';
 import { usePreferencesStore } from '../../../stores/preferences.ts';
 import { useSessionStore } from '../../../stores/session.ts';
+import { useArticleSearch } from '../composables/useArticleSearch.ts';
 import { useAnnotationActions } from '../composables/useAnnotationActions.ts';
 import { useAnnotations } from '../composables/useAnnotations.ts';
 import { useContentProtection } from '../composables/useContentProtection.ts';
 import { useLocaleFormat } from '../composables/useLocaleFormat.ts';
 import { usePatternArticle } from '../composables/usePatternArticle.ts';
 import { useReaderFavorite } from '../composables/useReaderFavorite.ts';
+import { useReattach } from '../composables/useReattach.ts';
 import { useReaderScroll } from '../composables/useReaderScroll.ts';
 import { useReaderTarget } from '../composables/useReaderTarget.ts';
 import { useReadingPreferencesSync } from '../composables/useReadingPreferencesSync.ts';
@@ -30,10 +32,13 @@ import { useReadingProgress } from '../composables/useReadingProgress.ts';
 import { useSelectionToolbar } from '../composables/useSelectionToolbar.ts';
 import { useToast } from '../composables/useToast.ts';
 import { useViewportSize } from '../composables/useViewportSize.ts';
+import { useVoiceFollow } from '../composables/useVoiceFollow.ts';
 import { useVoiceReader } from '../composables/useVoiceReader.ts';
+import { useWriteQueue } from '../composables/useWriteQueue.ts';
 import { copyText } from '../lib/clipboard.ts';
-import { findBlockElement } from '../lib/position.ts';
 import { readerCssVars } from '../lib/reading.ts';
+import { errorKey, writeErrorKey } from '../lib/writeErrors.ts';
+import { isApiClientError } from '@amigurumi/api-client';
 import AppearanceSheet from '../components/AppearanceSheet.vue';
 import MiniPlayer from '../components/MiniPlayer.vue';
 import NoteEditorSheet from '../components/NoteEditorSheet.vue';
@@ -41,6 +46,8 @@ import ProtectionNotice from '../components/ProtectionNotice.vue';
 import ReaderFooter from '../components/ReaderFooter.vue';
 import ReaderHero from '../components/ReaderHero.vue';
 import ReaderSkeleton from '../components/ReaderSkeleton.vue';
+import ReaderStatusBars from '../components/ReaderStatusBars.vue';
+import ReaderUnavailable from '../components/ReaderUnavailable.vue';
 import ReaderTopBar from '../components/ReaderTopBar.vue';
 import SelectionToolbar from '../components/SelectionToolbar.vue';
 import TocSheet from '../components/TocSheet.vue';
@@ -49,6 +56,7 @@ import '../reader.css';
 
 const { t } = useI18n();
 const route = useRoute();
+const router = useRouter();
 const ionRouter = useIonRouter();
 const session = useSessionStore();
 const preferences = usePreferencesStore();
@@ -66,7 +74,12 @@ watch(
 );
 const signedIn = computed(() => session.isSignedIn);
 
-const { query, pattern, article, state } = usePatternArticle(patternId);
+const { query, pattern, article, state, requestedAt } = usePatternArticle(patternId);
+const loadErrorBody = computed(() =>
+  isApiClientError(query.error.value) && query.error.value.code === 'rate_limited'
+    ? t('reader.states.rateLimited')
+    : t('reader.states.loadErrorBody'),
+);
 const locale = computed(() => pattern.value?.locale ?? preferences.locale);
 const isProtected = computed(() => pattern.value?.protected ?? false);
 const cssVars = computed(() => readerCssVars(preferences.reading, locale.value));
@@ -106,7 +119,20 @@ const progress = useReadingProgress({
   ready,
   deepLinked: computed(() => target.value !== null),
 });
-const favorite = useReaderFavorite(patternId, signedIn);
+const favorite = useReaderFavorite(patternId, signedIn, pattern, requestedAt);
+const search = useArticleSearch(article, articleBox, scroll);
+
+// Writes that failed on the network wait here (in memory only) and are retried; the reader sees and can retry them.
+const writeQueue = useWriteQueue();
+const retrying = ref(false);
+async function retryWrites(): Promise<void> {
+  retrying.value = true;
+  const left = await writeQueue.retryNow();
+  retrying.value = false;
+  if (left > 0) toast.show(t('reader.sync.stillFailing'), 'error');
+  else toast.show(t('reader.sync.saved'));
+}
+const reattach = useReattach({ patternId, route, router, find: (id) => annotations.find(id) });
 const protection = useContentProtection(isProtected);
 const prefsSync = useReadingPreferencesSync();
 
@@ -119,13 +145,18 @@ const actions = useAnnotationActions({
   protectedPattern: isProtected,
   root: articleBox,
   copyText,
+  reattachId: reattach.id,
   notify: (key) => {
-    toast.show(
-      t(key === 'copied' ? 'reader.selection.copied' : `reader.toast.${key}`),
-      key === 'saveFailed' ? 'error' : 'info',
-    );
+    toast.show(t(key === 'copied' ? 'reader.selection.copied' : `reader.toast.${key}`));
+  },
+  notifyFailure: (failure) => {
+    if (failure.queued) toast.show(t('reader.sync.willRetry'));
+    else toast.show(t(writeErrorKey(failure.error)), 'error');
   },
 });
+async function attachHere(): Promise<void> {
+  if (await actions.attachHere()) reattach.finish();
+}
 const notesCount = computed(() =>
   signedIn.value && !annotations.isLoading.value
     ? annotations.resolved.value.entries.filter((e) => e.kind === 'note').length
@@ -134,28 +165,15 @@ const notesCount = computed(() =>
 
 // Voice reader (a prototype simulation, labelled as such in the UI).
 const voice = useVoiceReader(article, locale);
-const blockText = computed(
-  () => new Map(article.value ? listTextBlocks(article.value).map((b) => [b.id, b.text]) : []),
-);
-const voiceLabel = computed(() =>
-  (blockText.value.get(voice.state.value.unitId ?? '') ?? '').slice(0, 110),
-);
-watch(voice.activeBlockId, (id, previous) => {
-  const box = articleBox.value;
-  if (!box) return;
-  if (previous) findBlockElement(box, previous)?.classList.remove('ag-speaking');
-  if (!id) return;
-  const el = findBlockElement(box, id);
-  el?.classList.add('ag-speaking');
-  const area = scroller.value?.getBoundingClientRect();
-  const rect = el?.getBoundingClientRect();
-  if (area && rect && (rect.top < area.top + 8 || rect.bottom > area.bottom - 96)) {
-    scroll.jumpToBlock(id, true);
-  }
-});
+const { voiceLabel } = useVoiceFollow(voice, article, articleBox, scroller, scroll);
 
 // Sheets.
 const sheet = ref<'toc' | 'appearance' | null>(null);
+async function chooseHit(index: number): Promise<void> {
+  sheet.value = null;
+  await nextTick();
+  if (!search.choose(index)) search.clearMarks();
+}
 function jumpToHeading(id: string): void {
   sheet.value = null;
   void nextTick(() => scroll.jumpToBlock(id, true));
@@ -203,13 +221,19 @@ async function toggleSaved(): Promise<void> {
     toast.show(t('reader.toast.signInFirst'));
     return;
   }
-  const next = await favorite.toggle();
-  if (next === null) toast.show(t('reader.toast.saveFailed'), 'error');
-  else toast.show(t(next ? 'reader.toast.favoriteAdded' : 'reader.toast.favoriteRemoved'));
+  const result = await favorite.toggle();
+  if (!result.ok) toast.show(t(errorKey(result.error)), 'error');
+  else
+    toast.show(t(result.favorite ? 'reader.toast.favoriteAdded' : 'reader.toast.favoriteRemoved'));
+}
+async function removeSaved(): Promise<void> {
+  const result = await favorite.toggle();
+  if (!result.ok) toast.show(t(errorKey(result.error)), 'error');
+  else toast.show(t('reader.states.removedFromLibrary'));
 }
 async function setCompleted(done: boolean): Promise<void> {
-  const ok = await progress.setCompleted(done);
-  if (!ok) toast.show(t('reader.toast.saveFailed'), 'error');
+  const result = await progress.setCompleted(done);
+  if (!result.ok) toast.show(t(errorKey(result.error)), 'error');
   else toast.show(t(done ? 'reader.toast.completed' : 'reader.toast.completionUndone'));
 }
 </script>
@@ -230,6 +254,17 @@ async function setCompleted(done: boolean): Promise<void> {
       @contents="sheet = 'toc'"
     />
 
+    <ReaderStatusBars
+      :unsaved="writeQueue.pending.value"
+      :retrying="retrying"
+      :progress-load-failed="progress.progressLoadFailed.value"
+      :reattach="reattach.banner.value"
+      :locale="fmt.locale.value"
+      @retry="retryWrites"
+      @retry-progress="progress.retryProgress()"
+      @cancel-reattach="reattach.finish()"
+    />
+
     <ion-content
       ref="content"
       class="ag-reader-content"
@@ -246,18 +281,19 @@ async function setCompleted(done: boolean): Promise<void> {
         <AgButton variant="secondary" @click="goBack">{{ t('actions.back') }}</AgButton>
       </StatePanel>
 
-      <StatePanel
+      <ReaderUnavailable
         v-else-if="state === 'not-found'"
-        :title="t('reader.states.notFoundTitle')"
-        :body="t('reader.states.notFoundBody')"
-      >
-        <AgButton variant="secondary" @click="goBack">{{ t('reader.states.backHome') }}</AgButton>
-      </StatePanel>
+        :signed-in="signedIn"
+        :saved="favorite.saved.value"
+        @back="goBack"
+        @notes="goNotes"
+        @remove-saved="removeSaved"
+      />
 
       <StatePanel
         v-else-if="state === 'error'"
         :title="t('state.errorTitle')"
-        :body="t('state.errorBody')"
+        :body="loadErrorBody"
       >
         <AgButton @click="query.refetch()">{{ t('actions.retry') }}</AgButton>
       </StatePanel>
@@ -327,6 +363,7 @@ async function setCompleted(done: boolean): Promise<void> {
       @highlight="actions.highlight"
       @note="actions.addNote"
       @copy="actions.copy"
+      @attach="attachHere"
       @remove="actions.removeTapped"
       @done="actions.dismiss"
     />
@@ -338,8 +375,12 @@ async function setCompleted(done: boolean): Promise<void> {
       :ratio="scroll.ratio.value"
       :locale="fmt.locale.value"
       :notes-count="notesCount"
+      :hits="search.hits.value"
+      :total-hits="search.result.value.total"
       @select="jumpToHeading"
       @notes="goNotes"
+      @search="search.setQuery"
+      @select-hit="chooseHit"
       @close="sheet = null"
     />
     <AppearanceSheet
@@ -349,6 +390,7 @@ async function setCompleted(done: boolean): Promise<void> {
       :ui-locale="fmt.locale.value"
       :signed-in="signedIn"
       :sync="prefsSync.state.value"
+      @retry="prefsSync.retry()"
       @change="changeAppearance"
       @close="closeAppearance"
     />

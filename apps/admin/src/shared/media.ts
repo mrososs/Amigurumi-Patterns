@@ -1,9 +1,12 @@
 import type { LocaleCode } from '@amigurumi/localization';
+import { adminMediaUrl } from './media-url.ts';
 
 interface Variant {
   width: number;
   url: string;
 }
+
+/** Every image URL shown by the dashboard goes through `adminMediaUrl` (draft media needs the same-origin cookie). */
 
 /** Smallest delivery variant that is at least `minWidth` wide, else the largest one. */
 export function pickVariant(variants: readonly Variant[], minWidth: number): Variant | null {
@@ -13,14 +16,15 @@ export function pickVariant(variants: readonly Variant[], minWidth: number): Var
 }
 
 export function variantUrl(variants: readonly Variant[], minWidth: number): string | null {
-  return pickVariant(variants, minWidth)?.url ?? null;
+  const picked = pickVariant(variants, minWidth);
+  return picked ? adminMediaUrl(picked.url) : null;
 }
 
 /** `srcset` string for the delivery variants. */
 export function variantSrcset(variants: readonly Variant[]): string {
   return [...variants]
     .sort((a, b) => a.width - b.width)
-    .map((v) => `${v.url} ${v.width}w`)
+    .map((v) => `${adminMediaUrl(v.url)} ${v.width}w`)
     .join(', ');
 }
 

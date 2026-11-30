@@ -1,7 +1,8 @@
-import { computed, ref } from 'vue';
+import { ref } from 'vue';
 import { isApiClientError, useApiMutation } from '@amigurumi/api-client';
 import { RegisterRequestSchema } from '@amigurumi/contracts';
 import { usePreferencesStore } from '../../../stores/preferences.ts';
+import { useSubmitGuard } from '../../../shared/components/useSubmitGuard.ts';
 import { validateForm, serverFieldErrors, type FieldErrors } from './formErrors.ts';
 import { useCompleteSignIn } from './useCompleteSignIn.ts';
 
@@ -20,9 +21,10 @@ export function useRegisterForm() {
   const acceptedTerms = ref(false);
   const errors = ref<FieldErrors<RegisterField>>({});
   const formError = ref('');
-  const submitting = computed(() => mutation.isPending.value);
+  const guard = useSubmitGuard();
+  const submitting = guard.running;
 
-  async function submit(): Promise<void> {
+  async function perform(): Promise<void> {
     formError.value = '';
     const result = validateForm(
       RegisterRequestSchema,
@@ -55,6 +57,11 @@ export function useRegisterForm() {
         formError.value = error.messageKey;
       }
     }
+  }
+
+  /** Ignored while a previous submit is still running (no duplicate requests). */
+  function submit(): Promise<unknown> {
+    return guard.run(perform);
   }
 
   return { displayName, email, password, acceptedTerms, errors, formError, submitting, submit };

@@ -1,4 +1,5 @@
 import { Mark, mergeAttributes } from '@tiptap/core';
+import { findStitchRanges } from './stitchRanges.ts';
 
 declare module '@tiptap/core' {
   interface Commands<ReturnType> {
@@ -10,39 +11,7 @@ declare module '@tiptap/core' {
   }
 }
 
-const DIGIT = '[0-9\\u0660-\\u0669]';
-const NOT_WORD = '(?<![\\p{L}\\p{N}_])';
-const NOT_WORD_AFTER = '(?![\\p{L}\\p{N}_])';
-const ABBREVIATIONS =
-  'sl\\s?st|sc|dc|hdc|tr|dtr|inc|dec|ch|sts?|MR|BLO|FLO|rep|sk|yo|rnds?|R' + DIGIT + '+';
-
-/**
- * Crochet shorthand: a count in brackets `(12)`, a repeat `*6`, or an abbreviation (`sc`, `inc`,
- * `sl st`, `R3`), optionally led by its own number (`6 sc`).
- */
-const STITCH_PATTERN = new RegExp(
-  [
-    `\\(\\s*${DIGIT}+\\s*\\)`,
-    `\\*\\s*${DIGIT}+`,
-    `${NOT_WORD}(?:${DIGIT}+\\s)?(?:${ABBREVIATIONS})${NOT_WORD_AFTER}`,
-  ].join('|'),
-  'gu',
-);
-
-export interface TextRange {
-  from: number;
-  to: number;
-}
-
-/** Ranges (offsets into `text`) that look like crochet abbreviations or stitch counts. */
-export function findStitchRanges(text: string): TextRange[] {
-  const ranges: TextRange[] = [];
-  for (const match of text.matchAll(STITCH_PATTERN)) {
-    const from = match.index;
-    ranges.push({ from, to: from + match[0].length });
-  }
-  return ranges;
-}
+export { findStitchRanges, type TextRange } from './stitchRanges.ts';
 
 /** Inline mark for crochet abbreviations and counts. The renderer isolates it as LTR with tabular numerals. */
 export const Stitch = Mark.create({

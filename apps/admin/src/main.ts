@@ -12,6 +12,7 @@ import { watch } from 'vue';
 import App from './App.vue';
 import { installApi } from './app/api.ts';
 import { createAppRouter } from './app/router.ts';
+import { createSessionExpiryHandler, setUnauthorizedHandler } from './app/session-expiry.ts';
 import { useAdminPreferencesStore } from './stores/preferences.ts';
 
 async function bootstrap() {
@@ -29,8 +30,9 @@ async function bootstrap() {
     },
   );
 
-  const { client } = await installApi(app);
+  const { client, queryClient } = await installApi(app);
   const router = createAppRouter(client);
+  setUnauthorizedHandler(createSessionExpiryHandler(router, queryClient));
 
   app.use(i18n);
   app.use(router);

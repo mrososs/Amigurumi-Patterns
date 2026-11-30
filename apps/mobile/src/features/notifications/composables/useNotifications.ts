@@ -4,6 +4,7 @@ import { useApiMutation, useApiQuery, useInvalidate } from '@amigurumi/api-clien
 import type { Notification } from '@amigurumi/contracts';
 import { useLocale } from '../../../shared/components/useLocale.ts';
 import { useToast } from '../../../shared/components/useToast.ts';
+import { useSessionStore } from '../../../stores/session.ts';
 
 export interface NotificationGroups {
   today: Notification[];
@@ -38,8 +39,13 @@ export function useNotifications() {
   const router = useRouter();
   const toast = useToast();
   const invalidate = useInvalidate();
+  const session = useSessionStore();
 
-  const query = useApiQuery('listNotifications', { query: { page: 1, pageSize: 50 } });
+  const query = useApiQuery(
+    'listNotifications',
+    { query: { page: 1, pageSize: 50 } },
+    { enabled: computed(() => session.isSignedIn) },
+  );
   const afterChange = () => invalidate('listNotifications', 'getUnreadCount');
   const markOne = useApiMutation('markNotificationRead', { onSuccess: afterChange });
   const markAll = useApiMutation('markAllNotificationsRead', { onSuccess: afterChange });

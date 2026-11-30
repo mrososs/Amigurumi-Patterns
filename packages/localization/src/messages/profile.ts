@@ -18,15 +18,15 @@ export const en = {
   },
   guest: {
     title: 'Sign in to keep your patterns',
-    body: 'Create a free account to sync saved patterns, highlights and notes across your devices.',
+    body: 'Create an account to sync saved patterns, highlights and notes across your devices.',
     signIn: 'Sign in',
     createAccount: 'Create account',
   },
-  placeholderPage: 'This page is a placeholder in the prototype.',
+  placeholderPage: 'This page is not available in the app yet.',
   editProfile: {
     title: 'Edit profile',
     changePhoto: 'Change photo',
-    photoPrototype: 'Photo upload is not available in the prototype.',
+    removePhoto: 'Remove photo',
     name: 'Name',
     email: 'Email',
     emailLocked: 'Email can’t be changed here.',
@@ -34,6 +34,21 @@ export const en = {
     save: 'Save changes',
     saved: 'Profile updated',
     discardTitle: 'Discard your changes?',
+  },
+  avatar: {
+    hint: 'JPEG, PNG or WebP, up to 2 MB.',
+    uploading: 'Uploading photo…',
+    uploaded: 'Photo updated',
+    removed: 'Photo removed',
+    removing: 'Removing photo…',
+    errors: {
+      type: 'Choose a JPEG, PNG or WebP image.',
+      tooLarge: 'That photo is larger than 2 MB. Choose a smaller one.',
+      empty: 'That file is empty. Choose another photo.',
+      serverTooLarge: 'The server says that photo is too large.',
+      serverType: 'The server does not accept that file type.',
+      serverInvalid: 'The server could not read that image. Try another photo.',
+    },
   },
   settings: {
     title: 'Settings',
@@ -84,6 +99,17 @@ export const en = {
       ads: 'Advertisement slots are placeholders. No real ads (AdMob) are served.',
       push: 'Push notifications are not delivered. The inbox shows sample notifications.',
       analytics: 'Analytics are sample data and never include notes or searches.',
+      live: {
+        badge: 'Live API',
+        title: 'Live data, device features still simulated',
+        intro:
+          'Patterns, accounts, notes and notifications come live from the API. These device features are still simulated because they need the native Android app:',
+        voice: 'The voice reader is simulated and does not read aloud yet.',
+        ads: 'Advertisement slots are placeholders. No real ads (AdMob) are served.',
+        push: 'Push notifications are not delivered to the device. The inbox shows what the API holds.',
+        secureStorage:
+          'Sign-in tokens are kept in memory only (no secure storage yet), so you sign in again after the app restarts.',
+      },
     },
   },
   notifications: {
@@ -122,15 +148,15 @@ export const ar: Mirror<typeof en> = {
   },
   guest: {
     title: 'سجّلي الدخول لتحتفظي بباتروناتك',
-    body: 'أنشئي حساباً مجانياً لمزامنة المحفوظات والتظليلات والملاحظات بين أجهزتك.',
+    body: 'أنشئي حساباً لمزامنة المحفوظات والتظليلات والملاحظات بين أجهزتك.',
     signIn: 'تسجيل الدخول',
     createAccount: 'إنشاء حساب',
   },
-  placeholderPage: 'هذه الصفحة مجرد موضع مؤقت في النموذج الأولي.',
+  placeholderPage: 'هذه الصفحة غير متاحة في التطبيق بعد.',
   editProfile: {
     title: 'تعديل الحساب',
     changePhoto: 'تغيير الصورة',
-    photoPrototype: 'رفع الصور غير متاح في النموذج الأولي.',
+    removePhoto: 'إزالة الصورة',
     name: 'الاسم',
     email: 'البريد الإلكتروني',
     emailLocked: 'لا يمكن تغيير البريد من هنا.',
@@ -138,6 +164,21 @@ export const ar: Mirror<typeof en> = {
     save: 'حفظ التغييرات',
     saved: 'تم تحديث الحساب',
     discardTitle: 'تجاهل تغييراتك؟',
+  },
+  avatar: {
+    hint: 'JPEG أو PNG أو WebP، حتى ٢ ميغابايت.',
+    uploading: 'جارٍ رفع الصورة…',
+    uploaded: 'تم تحديث الصورة',
+    removed: 'تمت إزالة الصورة',
+    removing: 'جارٍ إزالة الصورة…',
+    errors: {
+      type: 'اختاري صورة بصيغة JPEG أو PNG أو WebP.',
+      tooLarge: 'حجم الصورة أكبر من ٢ ميغابايت. اختاري صورة أصغر.',
+      empty: 'الملف فارغ. اختاري صورة أخرى.',
+      serverTooLarge: 'يقول الخادم إن الصورة كبيرة جداً.',
+      serverType: 'لا يقبل الخادم هذا النوع من الملفات.',
+      serverInvalid: 'تعذّرت قراءة الصورة على الخادم. جرّبي صورة أخرى.',
+    },
   },
   settings: {
     title: 'الإعدادات',
@@ -187,6 +228,17 @@ export const ar: Mirror<typeof en> = {
       ads: 'مواضع الإعلانات مجرد أماكن محجوزة. لا تُعرض إعلانات حقيقية (AdMob).',
       push: 'لا تصل الإشعارات الفورية. يعرض صندوق الإشعارات إشعارات تجريبية.',
       analytics: 'التحليلات بيانات تجريبية ولا تشمل الملاحظات أو عمليات البحث أبداً.',
+      live: {
+        badge: 'واجهة حيّة',
+        title: 'بيانات حيّة، وميزات الجهاز ما زالت محاكاة',
+        intro:
+          'الباترونات والحسابات والملاحظات والإشعارات تأتي مباشرة من الخادم. ميزات الجهاز التالية ما زالت محاكاة لأنها تحتاج تطبيق أندرويد الأصلي:',
+        voice: 'القارئ الصوتي محاكاة ولا يقرأ بصوت عالٍ بعد.',
+        ads: 'مواضع الإعلانات مجرد أماكن محجوزة. لا تُعرض إعلانات حقيقية (AdMob).',
+        push: 'لا تصل الإشعارات الفورية إلى الجهاز. يعرض صندوق الإشعارات ما يحتفظ به الخادم.',
+        secureStorage:
+          'تبقى رموز الدخول في الذاكرة فقط (لا تخزين آمن بعد)، فتسجلين الدخول مجدداً عند إعادة تشغيل التطبيق.',
+      },
     },
   },
   notifications: {

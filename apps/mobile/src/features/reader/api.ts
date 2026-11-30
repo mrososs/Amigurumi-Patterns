@@ -14,11 +14,12 @@ import type { Anchor } from '@amigurumi/article-schema';
  * so the same code runs against the mock adapter and the real API.
  */
 
-const FAVORITES_PAGE = { page: 1, pageSize: 100 } as const;
-
 export function usePatternQuery(patternId: MaybeRefOrGetter<string>) {
   return useApiQuery('getPattern', () => ({ params: { id: toValue(patternId) } }), {
     retry: false,
+    // Articles change (new revision, unpublished): always ask again when the reader opens a pattern.
+    staleTime: 0,
+    refetchOnMount: 'always',
   });
 }
 
@@ -36,13 +37,6 @@ export function useProgressQuery(
 
 export function usePutProgress() {
   return useApiMutation('putProgress');
-}
-
-export function useFavoritesQuery(enabled: MaybeRefOrGetter<boolean>) {
-  return useApiQuery('listFavorites', () => ({ query: FAVORITES_PAGE }), {
-    enabled: () => toValue(enabled),
-    retry: false,
-  });
 }
 
 export function useAnnotationQueries(
@@ -68,16 +62,23 @@ export function useAnnotationCache(patternId: MaybeRefOrGetter<string | undefine
   const invalidate = useInvalidate();
   const input = () => ({ query: { patternId: toValue(patternId) } });
 
-  function patchHighlights(update: (items: Highlight[]) => Highlight[]): Highlight[] | undefined {
+  async function patchHighlights(
+    update: (items: Highlight[]) => Highlight[],
+  ): Promise<Highlight[] | undefined> {
     const key = ['listHighlights', input()] as const;
+    // A list request still in flight would overwrite the optimistic copy when it lands: stop it first.
+    await client.cancelQueries({ queryKey: key });
     const before = client.getQueryData<{ items: Highlight[] }>(key);
     client.setQueryData<{ items: Highlight[] }>(key, (old) => ({
       items: update(old?.items ?? []),
     }));
     return before?.items;
   }
-  function patchNotes(update: (items: StickyNote[]) => StickyNote[]): StickyNote[] | undefined {
+  async function patchNotes(
+    update: (items: StickyNote[]) => StickyNote[],
+  ): Promise<StickyNote[] | undefined> {
     const key = ['listStickyNotes', input()] as const;
+    await client.cancelQueries({ queryKey: key });
     const before = client.getQueryData<{ items: StickyNote[] }>(key);
     client.setQueryData<{ items: StickyNote[] }>(key, (old) => ({
       items: update(old?.items ?? []),
@@ -113,13 +114,6 @@ export function useAnnotationMutations() {
     deleteHighlight: useApiMutation('deleteHighlight'),
     putNote: useApiMutation('putStickyNote'),
     deleteNote: useApiMutation('deleteStickyNote'),
-  };
-}
-
-export function useFavoriteMutations() {
-  return {
-    add: useApiMutation('addFavorite'),
-    remove: useApiMutation('removeFavorite'),
   };
 }
 

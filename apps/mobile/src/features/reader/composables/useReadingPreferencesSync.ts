@@ -1,5 +1,6 @@
 import { computed, onBeforeUnmount, ref, watch } from 'vue';
 import { useApiMutation, useApiQuery } from '@amigurumi/api-client';
+import type { ReadingPreferences } from '@amigurumi/contracts';
 import type { ReadingSettings } from '@amigurumi/design-tokens';
 import { usePreferencesStore } from '../../../stores/preferences.ts';
 import { useSessionStore } from '../../../stores/session.ts';
@@ -24,6 +25,7 @@ export function useReadingPreferencesSync(options: { delayMs?: number } = {}) {
   const remote = useApiQuery('getReadingPreferences', undefined, {
     enabled: () => signedIn.value,
     retry: false,
+    staleTime: 0,
   });
   const mutation = useApiMutation('updateReadingPreferences');
 
@@ -32,24 +34,34 @@ export function useReadingPreferencesSync(options: { delayMs?: number } = {}) {
   let touchedLocally = false;
   let timer: ReturnType<typeof setTimeout> | null = null;
 
+  /** Merge the stored account preferences into the store, once per sign-in. */
+  function mergeRemote(data: ReadingPreferences | undefined): void {
+    if (!data || lastSynced) return;
+    const server: ReadingSettings = {
+      theme: data.theme,
+      fontSize: data.fontSize,
+      lineSpacing: data.lineSpacing,
+    };
+    lastSynced = server;
+    if (touchedLocally) return; // the reader already chose something here; sync it up instead
+    preferences.setTheme(server.theme);
+    preferences.setFontSize(server.fontSize);
+    preferences.setLineSpacing(server.lineSpacing);
+    state.value = 'synced';
+  }
+
+  // A different account (or a fresh sign-in) starts from its own stored preferences: merge once more for it.
   watch(
-    () => remote.data.value,
-    (data) => {
-      if (!data || lastSynced) return;
-      const server: ReadingSettings = {
-        theme: data.theme,
-        fontSize: data.fontSize,
-        lineSpacing: data.lineSpacing,
-      };
-      lastSynced = server;
-      if (touchedLocally) return; // the reader already chose something here; sync it up instead
-      preferences.setTheme(server.theme);
-      preferences.setFontSize(server.fontSize);
-      preferences.setLineSpacing(server.lineSpacing);
-      state.value = 'synced';
+    () => session.user?.id ?? null,
+    async () => {
+      lastSynced = null;
+      touchedLocally = false;
+      state.value = 'local';
+      if (signedIn.value) mergeRemote((await remote.refetch()).data);
     },
-    { immediate: true },
   );
+
+  watch(() => remote.data.value, mergeRemote, { immediate: true });
 
   async function push(): Promise<void> {
     timer = null;
@@ -96,5 +108,11 @@ export function useReadingPreferencesSync(options: { delayMs?: number } = {}) {
 
   onBeforeUnmount(flush);
 
-  return { state, signedIn, flush };
+  /** Try the last failed save again (the appearance sheet offers this when sync failed). */
+  function retry(): void {
+    if (timer !== null) clearTimeout(timer);
+    void push();
+  }
+
+  return { state, signedIn, flush, retry };
 }

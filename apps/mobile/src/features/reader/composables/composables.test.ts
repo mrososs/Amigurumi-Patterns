@@ -8,6 +8,7 @@ import { useSessionStore } from '../../../stores/session.ts';
 import { createFakeApi, errorBody, withApp, type Harness } from '../testing.ts';
 import { useReadingPreferencesSync } from './useReadingPreferencesSync.ts';
 import { useReadingProgress } from './useReadingProgress.ts';
+import { resetWriteQueueForTests, useWriteQueue } from './useWriteQueue.ts';
 import type { ReaderScroll } from './useReaderScroll.ts';
 
 const PATTERN_ID = '0197a1f0-0000-7000-8000-0000000007d1';
@@ -121,8 +122,15 @@ describe('reading progress', () => {
     return { scroll, calls };
   }
 
-  function mountProgress(saved: ReadingProgress | null, options: { delayMs?: number } = {}) {
+  function mountProgress(
+    saved: ReadingProgress | null,
+    options: { delayMs?: number; getFails?: boolean; putFails?: () => boolean } = {},
+  ) {
     const api = createFakeApi((req) => {
+      if (req.operationId === 'getProgress' && options.getFails) {
+        return { status: 503, body: errorBody('unavailable') };
+      }
+      if (req.operationId === 'putProgress' && options.putFails?.()) return 'network';
       if (req.operationId === 'getProgress') {
         return saved ? { status: 200, body: saved } : { status: 404, body: errorBody('not_found') };
       }
@@ -247,9 +255,100 @@ describe('reading progress', () => {
     });
     scroll.ratio.value = 1;
     const progress = h.result;
-    expect(await progress.setCompleted(true)).toBe(true);
+    expect(await progress.setCompleted(true)).toEqual({ ok: true });
     expect(puts(api).at(-1)?.body).toMatchObject({ completed: true, scrollRatio: 1 });
-    expect(await progress.setCompleted(false)).toBe(true);
+    expect(await progress.setCompleted(false)).toEqual({ ok: true });
     expect(puts(api).at(-1)?.body).toMatchObject({ completed: false });
+  });
+});
+
+describe('reading progress on a real, unreliable backend', () => {
+  const doc = article(
+    [heading('materials', 2, 'Materials'), paragraph('rounds', 'R1: 6 sc in a magic ring')],
+    4,
+  );
+  const savedBlock = blockId('rounds');
+  const saved: ReadingProgress = {
+    patternId: PATTERN_ID,
+    scrollRatio: 0.4,
+    blockId: savedBlock,
+    articleRevision: 4,
+    completedAt: null,
+    lastReadAt: NOW,
+  };
+
+  function mount(options: { getFails?: boolean; putFails?: () => boolean }) {
+    const api = createFakeApi((req) => {
+      if (req.operationId === 'getProgress') {
+        return options.getFails
+          ? { status: 503, body: errorBody('unavailable') }
+          : { status: 200, body: saved };
+      }
+      if (req.operationId === 'putProgress') {
+        if (options.putFails?.()) return 'network';
+        return { status: 200, body: { ...saved, ...(req.body as object), lastReadAt: NOW } };
+      }
+      return undefined;
+    });
+    const scroll = {
+      ratio: ref(0),
+      topBlockId: ref<string | null>(null),
+      scrollTop: ref(0),
+      hasBlock: () => true,
+      restore: vi.fn(() => 'block' as const),
+      measure: vi.fn(),
+    };
+    const h = withApp(
+      () =>
+        useReadingProgress({
+          patternId: ref(PATTERN_ID),
+          article: shallowRef(doc),
+          signedIn: ref(true),
+          scroll: scroll as unknown as ReaderScroll,
+          ready: ref(true),
+          deepLinked: ref(false),
+          delayMs: 20,
+        }),
+      api.transport,
+    );
+    harness = h;
+    return { h, api, scroll };
+  }
+  const puts = (api: ReturnType<typeof createFakeApi>) =>
+    api.requests.filter((r) => r.operationId === 'putProgress');
+
+  it('does NOT save over the real place when the saved place could not be read (not a 404)', async () => {
+    resetWriteQueueForTests();
+    const { h, api, scroll } = mount({ getFails: true });
+    await vi.waitFor(() => {
+      expect(h.result.progressLoadFailed.value).toBe(true);
+    });
+    scroll.ratio.value = 0;
+    scroll.topBlockId.value = savedBlock;
+    await new Promise((r) => setTimeout(r, 80));
+    expect(puts(api)).toHaveLength(0);
+    expect(scroll.restore).not.toHaveBeenCalled();
+    expect(h.result.restored.value).toBe(false);
+  });
+
+  it('keeps a position that could not be saved and sends it when the connection is back', async () => {
+    resetWriteQueueForTests();
+    let offline = false;
+    const { h, api, scroll } = mount({ putFails: () => offline });
+    await vi.waitFor(() => {
+      expect(h.result.restored.value).toBe(true);
+    });
+    offline = true;
+    scroll.ratio.value = 0.7;
+    scroll.topBlockId.value = savedBlock;
+    await vi.waitFor(() => {
+      expect(useWriteQueue().pending.value).toBe(1); // visible as "1 change not saved yet"
+    });
+    expect(puts(api)).toHaveLength(1);
+    offline = false;
+    await useWriteQueue().retryNow();
+    expect(useWriteQueue().pending.value).toBe(0);
+    expect(puts(api)).toHaveLength(2);
+    expect(puts(api)[1]?.body).toMatchObject({ scrollRatio: 0.7 });
   });
 });

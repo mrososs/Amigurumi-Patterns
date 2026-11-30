@@ -1,11 +1,6 @@
 import { computed, ref, shallowRef } from 'vue';
 import { useI18n } from 'vue-i18n';
-import {
-  ApiClientError,
-  isApiClientError,
-  useApiMutation,
-  useInvalidate,
-} from '@amigurumi/api-client';
+import { isApiClientError, useApiMutation, useInvalidate } from '@amigurumi/api-client';
 import type { MediaAsset } from '@amigurumi/contracts';
 import { useErrorText } from '../../../shared/composables/useErrorText.ts';
 import { useToast } from '../../../shared/composables/useToast.ts';
@@ -19,51 +14,30 @@ import {
   type MediaMeta,
   type MetaErrors,
 } from '../model.ts';
-
-export interface UploadTarget {
-  mediaId: string;
-  uploadUrl: string;
-  method: 'PUT';
-  headers: Record<string, string>;
-}
-
-/** Sends the bytes to the one-time URL from step 1. Replaced in tests. */
-export type FileUploader = (target: UploadTarget, file: File) => Promise<void>;
-
-export const putToStorage: FileUploader = async (target, file) => {
-  let response: Response;
-  try {
-    response = await fetch(target.uploadUrl, {
-      method: target.method,
-      headers: target.headers,
-      body: file,
-    });
-  } catch {
-    throw new ApiClientError({ code: 'network', status: 0 });
-  }
-  if (!response.ok) throw new ApiClientError({ code: 'unknown', status: response.status });
-};
+import { defaultUploader, isAbort, type FileUploader, type UploadTarget } from '../storage.ts';
 
 export type UploadStep = 'choose' | 'uploading' | 'details' | 'done';
 
 export interface UploadOptions {
-  /** Skip the real PUT. Defaults to prototype (mock) mode, where the upload URL is fake. */
-  simulate?: boolean;
+  /** Sends the bytes. Defaults to the real PUT (or the mock backend's helper in prototype mode). */
   uploader?: FileUploader;
 }
 
 /**
- * Three-step upload: 1) `adminCreateMediaUpload` asks for a one-time target, 2) the file is PUT to it,
- * 3) `adminCompleteMediaUpload` verifies it and stores alt text and licence.
- * In prototype mode step 2 is simulated and labelled as such, because the mock upload URL does not exist.
+ * Three-step upload against the real contract:
+ *  1. `adminCreateMediaUpload` asks for a one-time target (signed URL + headers),
+ *  2. the bytes are PUT to that URL with those headers and no cookie,
+ *  3. `adminCompleteMediaUpload` verifies the file and stores alt text and licence.
+ * Nothing is reported as uploaded unless the server said so; every failure is translated and can be retried.
  */
 export function useMediaUpload(options: UploadOptions = {}) {
   const { t } = useI18n();
   const errorText = useErrorText();
   const toast = useToast();
   const invalidate = useInvalidate();
-  const simulated = options.simulate ?? env.apiMode === 'mock';
-  const uploader = options.uploader ?? putToStorage;
+  /** Only prototype mode shows the "mock storage" label. */
+  const prototype = env.apiMode === 'mock';
+  const uploader = options.uploader ?? defaultUploader();
 
   const createUpload = useApiMutation('adminCreateMediaUpload');
   const completeUpload = useApiMutation('adminCompleteMediaUpload');
@@ -76,11 +50,17 @@ export function useMediaUpload(options: UploadOptions = {}) {
   const error = ref<string | null>(null);
   const progress = ref({ requested: false, sent: false });
   const asset = ref<MediaAsset | null>(null);
+  const sending = ref(false);
+  let controller: AbortController | null = null;
 
-  const busy = computed(() => createUpload.isPending.value || completeUpload.isPending.value);
+  const busy = computed(
+    () => sending.value || createUpload.isPending.value || completeUpload.isPending.value,
+  );
   const stepNumber = computed(() => ({ choose: 1, uploading: 2, details: 3, done: 3 })[step.value]);
 
   function reset() {
+    controller?.abort();
+    controller = null;
     step.value = 'choose';
     file.value = null;
     target.value = null;
@@ -89,6 +69,7 @@ export function useMediaUpload(options: UploadOptions = {}) {
     error.value = null;
     progress.value = { requested: false, sent: false };
     asset.value = null;
+    sending.value = false;
   }
 
   function choose(next: File | null) {
@@ -103,29 +84,55 @@ export function useMediaUpload(options: UploadOptions = {}) {
     file.value = next;
   }
 
-  /** Steps 1 and 2. */
+  /** Translates what the upload endpoints answer; the server's English text is never shown. */
+  function messageFor(failure: unknown): string {
+    if (isApiClientError(failure)) {
+      if (failure.code === 'network') return t('adminMedia.uploadFlow.network');
+      if (failure.status === 403) return t('adminMedia.uploadFlow.forbidden');
+      if (failure.status === 413) return t('adminMedia.uploadFlow.tooLargeServer');
+      if (failure.status === 415) return t('adminMedia.uploadFlow.unsupported');
+      if (failure.status === 422) return t('adminMedia.uploadFlow.invalid');
+    }
+    return errorText(failure);
+  }
+
+  /** Steps 1 and 2. Starting again always asks for a fresh target, so an expired signature is never reused. */
   async function upload(): Promise<boolean> {
     const chosen = file.value;
     if (!chosen) return false;
     error.value = null;
+    target.value = null;
     step.value = 'uploading';
     progress.value = { requested: false, sent: false };
+    controller = new AbortController();
+    const { signal } = controller;
     try {
       const created = await createUpload.mutateAsync({ body: uploadRequest(chosen) });
       target.value = created;
       progress.value.requested = true;
-      if (!simulated) await uploader(created, chosen);
+      sending.value = true;
+      await uploader(created, chosen, { signal });
       progress.value.sent = true;
       step.value = 'details';
       return true;
     } catch (failure) {
-      error.value = errorText(failure);
+      error.value = isAbort(failure)
+        ? t('adminMedia.uploadFlow.cancelledUpload')
+        : messageFor(failure);
       step.value = 'choose';
       return false;
+    } finally {
+      sending.value = false;
+      controller = null;
     }
   }
 
-  /** Step 3. */
+  /** Stops an upload in flight. The person lands back on step 1 with a note. */
+  function cancel() {
+    controller?.abort();
+  }
+
+  /** Step 3. A rejected verification (422) keeps the form so alt text is not lost; the file can be replaced. */
   async function finish(): Promise<boolean> {
     const current = target.value;
     if (!current) return false;
@@ -142,13 +149,21 @@ export function useMediaUpload(options: UploadOptions = {}) {
       await invalidate('adminListMedia');
       return true;
     } catch (failure) {
-      error.value = isApiClientError(failure) ? errorText(failure) : t('errors.unknown');
+      error.value = messageFor(failure);
       return false;
     }
   }
 
+  /** Back to step 1 with the same metadata kept, to choose a different file. */
+  function chooseAnother() {
+    const keep = meta.value;
+    reset();
+    meta.value = keep;
+  }
+
   /** Leaving after step 2 keeps an undescribed photo in the library. Refresh so it shows up. */
   async function abandon() {
+    cancel();
     if (target.value && step.value === 'details') await invalidate('adminListMedia');
   }
 
@@ -157,7 +172,7 @@ export function useMediaUpload(options: UploadOptions = {}) {
   }
 
   return {
-    simulated,
+    prototype,
     setMeta,
     step,
     stepNumber,
@@ -169,9 +184,12 @@ export function useMediaUpload(options: UploadOptions = {}) {
     progress,
     asset,
     busy,
+    sending,
     reset,
     choose,
+    chooseAnother,
     upload,
+    cancel,
     finish,
     abandon,
   };

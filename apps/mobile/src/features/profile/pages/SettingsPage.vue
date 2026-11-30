@@ -17,6 +17,8 @@ import {
   Trash2,
 } from '@lucide/vue';
 import ListGroup from '../../../shared/components/ListGroup.vue';
+import OfflineBanner from '../../../shared/components/OfflineBanner.vue';
+import { errorMessageKey } from '../../../shared/components/apiErrors.ts';
 import ListRow from '../../../shared/components/ListRow.vue';
 import ToggleSwitch from '../../../shared/components/ToggleSwitch.vue';
 import TopBar from '../../../shared/components/TopBar.vue';
@@ -39,7 +41,7 @@ const toast = useToast();
 const preferences = usePreferencesStore();
 const session = useSessionStore();
 const { signOut, deleteAccount } = useAccountActions();
-const { prefs, set } = useNotificationPrefs();
+const { prefs, query: prefsQuery, set } = useNotificationPrefs();
 
 const languageOpen = ref(false);
 const readingOpen = ref(false);
@@ -79,6 +81,7 @@ function placeholder(): void {
   <ion-page>
     <TopBar :title="t('profile.settings.title')" fallback="/tabs/profile" />
     <ion-content>
+      <OfflineBanner />
       <ListGroup :label="t('profile.settings.general')">
         <ListRow
           :icon="Languages"
@@ -120,6 +123,15 @@ function placeholder(): void {
             : t('profile.settings.notificationsSignIn')
         }}
       </p>
+      <div
+        v-if="session.isSignedIn && prefsQuery.isError.value"
+        class="mb-settings__prefs-error"
+        role="alert"
+        data-testid="prefs-error"
+      >
+        <span>{{ t(errorMessageKey(prefsQuery.error.value)) }}</span>
+        <button type="button" @click="prefsQuery.refetch()">{{ t('actions.retry') }}</button>
+      </div>
 
       <ListGroup :label="t('profile.settings.aboutGroup')">
         <ListRow
@@ -195,6 +207,29 @@ function placeholder(): void {
 </template>
 
 <style>
+.mb-settings__prefs-error {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 8px var(--ag-page-margin) 0;
+  padding: 8px 12px;
+  border-radius: var(--ag-radius-md);
+  background: color-mix(in srgb, var(--ag-error) 12%, var(--ag-surf));
+  color: var(--ag-error);
+  font-size: 13px;
+  font-weight: 600;
+}
+.mb-settings__prefs-error button {
+  min-block-size: var(--ag-target);
+  padding: 0 8px;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-weight: 800;
+  cursor: pointer;
+}
 .mb-settings__hint {
   margin: 8px var(--ag-page-margin) 0;
   font-size: 12px;

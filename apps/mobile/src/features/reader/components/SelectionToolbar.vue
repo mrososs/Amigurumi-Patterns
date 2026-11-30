@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue';
 import { useI18n } from 'vue-i18n';
-import { Check, Copy, Highlighter, LockKeyhole, StickyNote, Trash2 } from '@lucide/vue';
+import { Check, Copy, Highlighter, Link2, LockKeyhole, StickyNote, Trash2 } from '@lucide/vue';
 import type { HighlightColor } from '@amigurumi/contracts';
 import { ICON_STROKE, iconSizes } from '@amigurumi/design-tokens';
 import ColorPicker from './ColorPicker.vue';
@@ -16,7 +16,7 @@ import type { ToolbarRect } from '../composables/useSelectionToolbar.ts';
 const props = defineProps<{
   rect: ToolbarRect | null;
   color: HighlightColor;
-  mode: 'new' | 'existing';
+  mode: 'new' | 'existing' | 'reattach';
   protectedPattern: boolean;
   signedIn: boolean;
   rtl: boolean;
@@ -27,6 +27,7 @@ const emit = defineEmits<{
   'update:color': [value: HighlightColor];
   highlight: [];
   note: [];
+  attach: [];
   copy: [];
   remove: [];
   done: [];
@@ -78,7 +79,17 @@ const copyDisabled = computed(() => props.protectedPattern);
   >
     <div class="ag-seltool__row">
       <button
-        v-if="mode === 'new'"
+        v-if="mode === 'reattach'"
+        type="button"
+        class="ag-seltool__act is-wide"
+        :disabled="actionsDisabled"
+        @click="emit('attach')"
+      >
+        <Link2 :size="iconSizes.default" :stroke-width="ICON_STROKE" aria-hidden="true" />
+        <span>{{ t('reader.reattach.attach') }}</span>
+      </button>
+      <button
+        v-else-if="mode === 'new'"
         type="button"
         class="ag-seltool__act"
         :disabled="actionsDisabled"
@@ -98,6 +109,7 @@ const copyDisabled = computed(() => props.protectedPattern);
         <span>{{ t('reader.selection.remove') }}</span>
       </button>
       <button
+        v-if="mode !== 'reattach'"
         type="button"
         class="ag-seltool__act"
         :disabled="actionsDisabled"
@@ -122,7 +134,7 @@ const copyDisabled = computed(() => props.protectedPattern);
         <span>{{ t('reader.selection.done') }}</span>
       </button>
     </div>
-    <div class="ag-seltool__colors">
+    <div v-if="mode !== 'reattach'" class="ag-seltool__colors">
       <ColorPicker
         :model-value="color"
         surface="dark"
@@ -178,6 +190,9 @@ const copyDisabled = computed(() => props.protectedPattern);
   font-size: 11.5px;
   font-weight: 700;
   cursor: pointer;
+}
+.ag-seltool__act.is-wide {
+  flex: 2;
 }
 .ag-seltool__act:disabled {
   opacity: 0.4;

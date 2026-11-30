@@ -5,6 +5,7 @@ import { AgSkeleton, PhotoImage } from '@amigurumi/ui';
 import type { CallOutput } from '@amigurumi/api-client';
 import { altFor, variantUrl } from '../../../shared/media.ts';
 import { useFormat } from '../../../shared/composables/useFormat.ts';
+import LicenceBadge from '../../media/components/LicenceBadge.vue';
 import StatusBadge from '../../../shared/ui/StatusBadge.vue';
 
 type Row = CallOutput<'adminListPatterns'>['items'][number];
@@ -49,6 +50,10 @@ function whenText(row: Row): string {
           <div class="item__title">{{ row.title }}</div>
           <div class="adm-muted item__when">{{ whenText(row) }}</div>
         </div>
+        <LicenceBadge
+          v-if="row.cover && row.cover.licenseStatus !== 'confirmed'"
+          :status="row.cover.licenseStatus"
+        />
         <StatusBadge :status="row.status" />
       </li>
     </ul>

@@ -4,7 +4,8 @@ import {
   paragraph,
   type ArticleDocument,
 } from '@amigurumi/article-schema';
-import type { AdminPattern, MediaAsset, MediaRef } from '@amigurumi/contracts';
+import type { AdminPattern, LicenseStatus, MediaAsset, MediaRef } from '@amigurumi/contracts';
+import { createMediaRegistry, type MediaRegistry } from '../composables/useMediaCatalog.ts';
 
 export const PATTERN_ID = '0197a1f0-0000-7000-8000-000000000a01';
 export const CATEGORY_ID = '0197a1f0-0000-7000-8000-000000000c01';
@@ -14,7 +15,12 @@ export const BLOCKED_ID = '0197a1f0-0000-7000-8000-000000000b03';
 export const CHECK_ID = '0197a1f0-0000-7000-8000-000000000b04';
 const NOW = '2026-11-30T10:00:00.000Z';
 
-export function mediaRef(id: string, width = 960, height = 720): MediaRef {
+export function mediaRef(
+  id: string,
+  width = 960,
+  height = 720,
+  licenseStatus?: LicenseStatus,
+): MediaRef {
   return {
     id,
     width,
@@ -25,6 +31,7 @@ export function mediaRef(id: string, width = 960, height = 720): MediaRef {
     ],
     placeholder: null,
     altText: { en: 'A crochet photo' },
+    ...(licenseStatus ? { licenseStatus } : {}),
   };
 }
 
@@ -46,6 +53,13 @@ export function mediaAsset(
     uploadedByAdminId: '0197a1f0-0000-7000-8000-000000000d01',
     createdAt: NOW,
   };
+}
+
+/** A media registry that already knows these licences (as if the library had been read). */
+export function registryWith(licenses: Record<string, LicenseStatus>): MediaRegistry {
+  const registry = createMediaRegistry();
+  registry.licenses.value = { ...licenses };
+  return registry;
 }
 
 export function sampleArticle(revision = 1): ArticleDocument {

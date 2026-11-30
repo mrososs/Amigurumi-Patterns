@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { useId } from 'vue';
 
-defineProps<{ label: string; description?: string }>();
+defineProps<{ label: string; description?: string; disabled?: boolean }>();
 const model = defineModel<boolean>({ required: true });
 const id = useId();
 </script>
@@ -17,6 +17,7 @@ const id = useId();
       :class="{ 'is-on': model }"
       type="button"
       role="switch"
+      :disabled="disabled"
       :aria-checked="model"
       :aria-labelledby="`${id}-label`"
       :aria-describedby="description ? `${id}-desc` : undefined"

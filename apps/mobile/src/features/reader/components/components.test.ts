@@ -12,6 +12,7 @@ import AppearancePanel from './AppearancePanel.vue';
 import NoteCard from './NoteCard.vue';
 import NoteForm from './NoteForm.vue';
 import SelectionToolbar from './SelectionToolbar.vue';
+import ReaderStatusBars from './ReaderStatusBars.vue';
 import TocList from './TocList.vue';
 
 const i18n = createAppI18n('en');
@@ -290,5 +291,80 @@ describe('note card', () => {
     expect(wrapper.text()).toContain('Location changed');
     expect(wrapper.find('.ag-note__go').exists()).toBe(false);
     expect(wrapper.find('button[aria-label="Delete note"]').exists()).toBe(true);
+  });
+});
+
+describe('re-attach and sync status', () => {
+  const orphan = {
+    kind: 'note' as const,
+    color: 'yellow' as const,
+    quote: 'text that was deleted',
+    body: 'Use a marker',
+    dateLabel: 'Today',
+    quoteLocale: 'en' as const,
+    status: 'orphaned' as const,
+  };
+
+  it('offers Re-attach on an orphaned note (and still allows delete)', async () => {
+    const wrapper = mount(NoteCard, { props: { ...orphan, canReattach: true }, global });
+    const button = wrapper.findAll('.ag-note__go').find((b) => b.text().includes('Re-attach'));
+    expect(button).toBeDefined();
+    await button?.trigger('click');
+    expect(wrapper.emitted('reattach')).toHaveLength(1);
+    expect(wrapper.find('button[aria-label="Delete note"]').exists()).toBe(true);
+    expect(wrapper.text()).toContain('Location changed');
+  });
+
+  it('hides Re-attach when the pattern cannot be opened, and shows unavailable notes without a jump', () => {
+    expect(
+      mount(NoteCard, { props: { ...orphan, canReattach: false }, global }).text(),
+    ).not.toContain('Re-attach');
+    const unavailable = mount(NoteCard, {
+      props: { ...orphan, status: 'unavailable' as const },
+      global,
+    });
+    expect(unavailable.find('.ag-note__go').exists()).toBe(false);
+    expect(unavailable.text()).toContain('text that was deleted');
+    expect(unavailable.find('button[aria-label="Delete note"]').exists()).toBe(true);
+  });
+
+  it('the selection toolbar attaches the selected text in re-attach mode (and nothing else)', async () => {
+    const wrapper = mount(SelectionToolbar, {
+      props: {
+        rect: { top: 400, bottom: 424, left: 100, right: 220 },
+        color: 'yellow' as const,
+        mode: 'reattach' as const,
+        protectedPattern: false,
+        signedIn: true,
+        rtl: false,
+        viewport: { width: 390, height: 844 },
+      },
+      global,
+    });
+    const labels = wrapper.findAll('button.ag-seltool__act').map((b) => b.text());
+    expect(labels).toEqual(['Attach here', 'Done']);
+    await wrapper.findAll('button.ag-seltool__act')[0]?.trigger('click');
+    expect(wrapper.emitted('attach')).toHaveLength(1);
+  });
+
+  it('shows unsaved changes with a retry, the re-attach hint, and a position that could not be loaded', async () => {
+    const wrapper = mount(ReaderStatusBars, {
+      props: {
+        unsaved: 2,
+        retrying: false,
+        progressLoadFailed: true,
+        reattach: { kind: 'note' as const },
+        locale: 'en' as const,
+      },
+      global,
+    });
+    expect(wrapper.text()).toContain('2 changes not saved yet');
+    expect(wrapper.text()).toContain('Select the new text for this note');
+    expect(wrapper.text()).toContain('could not load your saved place');
+    const retry = wrapper.findAll('button').find((b) => b.text() === 'Retry now');
+    await retry?.trigger('click');
+    expect(wrapper.emitted('retry')).toHaveLength(1);
+    await wrapper.setProps({ unsaved: 0, progressLoadFailed: false, reattach: null });
+    expect(wrapper.find('.ag-status__bar').exists()).toBe(false);
   });
 });

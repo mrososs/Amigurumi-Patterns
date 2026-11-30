@@ -5,6 +5,7 @@ import { isApiClientError } from '../errors.ts';
 import type { ApiResponse } from '../types.ts';
 import { designIndexOf, patternIdOf } from './fixtures/patterns.ts';
 import { MOCK_CREDENTIALS } from './fixtures/readers.ts';
+import { mockPutUpload } from './upload.ts';
 import { createMockBackend, type MockBackend, type MockTransportOptions } from './transport.ts';
 
 export interface Kit extends MockBackend {
@@ -85,3 +86,20 @@ export function raw(
 
 export const errorCode = (res: ApiResponse): string | undefined =>
   (res.body as { error?: { code?: string } } | null)?.error?.code;
+
+/** A fake image of `bytes` bytes with the given MIME type (the mock checks type and size, not pixels). */
+export const imageBlob = (bytes = 64, type = 'image/png'): Blob =>
+  new Blob([new Uint8Array(bytes)], { type });
+
+/** Admin media upload steps 1 and 2: asks for a target, then PUTs the blob to it. Returns the id and the PUT result. */
+export async function uploadToTarget(kit: Kit, blob: Blob, fileName = 'upload.png') {
+  const target = await kit.client.call('adminCreateMediaUpload', {
+    body: {
+      fileName,
+      mimeType: blob.type === 'image/jpeg' || blob.type === 'image/webp' ? blob.type : 'image/png',
+      bytes: Math.max(1, blob.size),
+    },
+  });
+  const put = await mockPutUpload(target.uploadUrl, target.headers, blob);
+  return { target, put };
+}

@@ -7,3 +7,7 @@ export { createSeed, MOCK_CREDENTIALS } from './fixtures/index.ts';
 export { MockFaults } from './faults.ts';
 export type { FaultCode } from './faults.ts';
 export { MOCK_IDS, uuid } from './ids.ts';
+export { MockMailbox } from './mailbox.ts';
+export type { MockMail, MockMailKind } from './mailbox.ts';
+export { mockPutUpload } from './upload.ts';
+export type { MockPutResult } from './upload.ts';

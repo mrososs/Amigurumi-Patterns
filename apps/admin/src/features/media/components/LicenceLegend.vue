@@ -7,21 +7,28 @@ const { t } = useI18n();
 </script>
 
 <template>
-  <details class="legend">
-    <summary>{{ t('adminMedia.licence.legend') }}</summary>
-    <dl class="legend__list">
-      <div v-for="status in LICENSE_STATUSES" :key="status" class="legend__row">
-        <dt><LicenceBadge :status="status" /></dt>
-        <dd>{{ t(`adminMedia.licence.meaning.${licenceKey(status)}`) }}</dd>
-      </div>
-    </dl>
-  </details>
+  <div class="legend">
+    <p class="legend__reminder" role="note">{{ t('adminMedia.reminder') }}</p>
+    <details>
+      <summary>{{ t('adminMedia.licence.legend') }}</summary>
+      <dl class="legend__list">
+        <div v-for="status in LICENSE_STATUSES" :key="status" class="legend__row">
+          <dt><LicenceBadge :status="status" /></dt>
+          <dd>{{ t(`adminMedia.licence.meaning.${licenceKey(status)}`) }}</dd>
+        </div>
+      </dl>
+    </details>
+  </div>
 </template>
 
 <style scoped>
 .legend {
   font-size: 13px;
   color: var(--ag-ink2);
+}
+.legend__reminder {
+  margin: 0 0 var(--ag-space-2);
+  font-weight: 600;
 }
 .legend summary {
   cursor: pointer;

@@ -4,6 +4,7 @@ import { useI18n } from 'vue-i18n';
 import { FlaskConical } from '@lucide/vue';
 import { AgSkeleton } from '@amigurumi/ui';
 import { ICON_STROKE, iconSizes } from '@amigurumi/design-tokens';
+import { env } from '../../../app/env.ts';
 import { useAdminSessionStore } from '../../../stores/session.ts';
 import Drawer from '../../../shared/ui/Drawer.vue';
 import ErrorState from '../../../shared/ui/ErrorState.vue';
@@ -16,6 +17,8 @@ import PlacementFormPanel from '../components/PlacementFormPanel.vue';
 const { t } = useI18n();
 const session = useAdminSessionStore();
 const ads = useAdPlacements();
+/** The "sample" look is for prototype mode only; against a real API the notice is a plain information banner. */
+const prototype = env.apiMode === 'mock';
 
 const failed = computed(() => ads.query.isError.value && ads.items.value.length === 0);
 const drawerTitle = computed(() =>
@@ -30,7 +33,12 @@ const drawerTitle = computed(() =>
       :subtitle="t('adminMisc.advertising.subtitle')"
     />
 
-    <div class="adm-banner adm-banner--sample" role="note" data-testid="ads-sample-notice">
+    <div
+      class="adm-banner"
+      :class="prototype ? 'adm-banner--sample' : 'adm-banner--info'"
+      role="note"
+      data-testid="ads-sample-notice"
+    >
       <FlaskConical
         class="adm-banner__icon"
         :size="iconSizes.nav"
@@ -38,7 +46,13 @@ const drawerTitle = computed(() =>
         aria-hidden="true"
       />
       <div>
-        <span class="adm-banner__title">{{ t('adminMisc.advertising.sample.title') }}</span>
+        <span class="adm-banner__title">{{
+          t(
+            prototype
+              ? 'adminMisc.advertising.sample.title'
+              : 'adminMisc.advertising.sample.titleLive',
+          )
+        }}</span>
         {{ t('adminMisc.advertising.sample.body') }}
       </div>
     </div>

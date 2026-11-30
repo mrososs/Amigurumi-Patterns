@@ -136,3 +136,15 @@ export function setViewport(wide: boolean): void {
   });
   window.matchMedia = list;
 }
+
+/** Everything in localStorage and sessionStorage as one string, to assert that a secret was never stored. */
+export function storageDump(): string {
+  const lines: string[] = [];
+  for (const store of [localStorage, sessionStorage]) {
+    for (let i = 0; i < store.length; i++) {
+      const key = store.key(i);
+      if (key !== null) lines.push(`${key}=${store.getItem(key) ?? ''}`);
+    }
+  }
+  return lines.join('\n');
+}

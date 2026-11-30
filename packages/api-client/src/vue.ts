@@ -9,7 +9,7 @@ import {
   type UseQueryOptions,
 } from '@tanstack/vue-query';
 import { computed, inject, type App, type ComputedRef, type MaybeRefOrGetter, toValue } from 'vue';
-import type { OperationId } from '@amigurumi/contracts';
+import type { JsonOperationId, OperationId } from '@amigurumi/contracts';
 import type { ApiClient } from './client.ts';
 import type { ApiClientError } from './errors.ts';
 import type { CallInput, CallOutput, InputArgs } from './types.ts';
@@ -35,7 +35,7 @@ export function queryKey<Id extends OperationId>(
   return input === undefined ? [id] : [id, input];
 }
 
-type QueryOpts<Id extends OperationId> = Omit<
+type QueryOpts<Id extends JsonOperationId> = Omit<
   UseQueryOptions<CallOutput<Id>, ApiClientError>,
   'queryKey' | 'queryFn'
 >;
@@ -44,7 +44,7 @@ type QueryOpts<Id extends OperationId> = Omit<
  * Typed query for one operation. `input` may be reactive. Loading, error and refetch state come from TanStack.
  * Errors are always `ApiClientError`, so screens map `error.code` to a translated message.
  */
-export function useApiQuery<Id extends OperationId>(
+export function useApiQuery<Id extends JsonOperationId>(
   id: Id,
   input?: MaybeRefOrGetter<CallInput<Id> | undefined>,
   options?: QueryOpts<Id>,
@@ -59,7 +59,7 @@ export function useApiQuery<Id extends OperationId>(
 }
 
 /** Typed mutation; invalidate related queries in `onSuccess`. */
-export function useApiMutation<Id extends OperationId>(
+export function useApiMutation<Id extends JsonOperationId>(
   id: Id,
   options?: Omit<UseMutationOptions<CallOutput<Id>, ApiClientError, CallInput<Id>>, 'mutationFn'>,
 ) {

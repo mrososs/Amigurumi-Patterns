@@ -7,12 +7,14 @@ import { AgButton } from '@amigurumi/ui';
 import { useEditorContext } from '../composables/context.ts';
 import type { PublishFlow } from '../composables/usePublishFlow.ts';
 import type { ChecklistItem } from '../model/checklist.ts';
+import { deliveryUrl } from '../model/mediaMap.ts';
 import EditorDialog from './EditorDialog.vue';
 import PrototypeNote from './PrototypeNote.vue';
 import SwitchField from './SwitchField.vue';
 
 const props = defineProps<{ flow: PublishFlow }>();
-const { t } = useI18n();
+const emit = defineEmits<{ goto: [blockId: string] }>();
+const { t, te } = useI18n();
 const { draft, registry } = useEditorContext();
 const scheduleOn = props.flow.scheduleOn;
 const scheduleLocal = props.flow.scheduleLocal;
@@ -21,8 +23,7 @@ const icons = { pass: CircleCheck, warn: TriangleAlert, fail: CircleX, info: Inf
 
 const cover = computed(() => {
   const id = draft.form.coverMediaId;
-  const variants = id ? [...(registry.refs.value[id]?.variants ?? [])] : [];
-  return variants.sort((a, b) => a.width - b.width)[0]?.url;
+  return id ? deliveryUrl(registry.refs.value[id]?.variants, 0) : null;
 });
 
 function message(item: ChecklistItem): string {
@@ -37,6 +38,49 @@ const confirmLabel = computed(() =>
   scheduling.value ? t('adminEditor.publish.confirmSchedule') : t('adminEditor.publish.confirm'),
 );
 const pending = computed(() => props.flow.phase.value === 'checking');
+const licenceAck = props.flow.licenceAck;
+
+function mediaName(id: string): string {
+  return registry.assets.value[id]?.fileName ?? id.slice(0, 8);
+}
+
+/** Server details for a refused publish, in words. Unknown paths keep the server's own text as a diagnostic. */
+function detailText(detail: { path: string; message: string }): string {
+  if (detail.path === 'media') {
+    const match = /^(\S+) licence is (\S+)$/u.exec(detail.message);
+    const status = match?.[2];
+    if (match?.[1] && status) {
+      const label = te(`adminEditor.license.${status}`)
+        ? t(`adminEditor.license.${status}`)
+        : status;
+      return t('adminEditor.publish.detail.media', { name: mediaName(match[1]), status: label });
+    }
+  }
+  if (detail.path === 'coverMediaId') return t('adminEditor.publish.detail.cover');
+  if (detail.path === 'summary') return t('adminEditor.publish.detail.summary');
+  return `${detail.path}: ${detail.message}`;
+}
+
+const errorText = computed(() => {
+  const error = props.flow.error.value;
+  if (!error) return '';
+  if (error.code === 'failed') return t(`errors.${error.apiCode ?? 'unknown'}`);
+  if (error.code === 'not_saved' && error.apiCode) return t(`errors.${error.apiCode}`);
+  return t(`adminEditor.publish.error.${error.code}`);
+});
+
+const serverRows = computed(() => {
+  const server = props.flow.server.value;
+  if (!server || server.valid) return [];
+  const issues = server.issues ?? [];
+  return issues.length > 0
+    ? issues.map((issue) => ({
+        key: `${issue.code}-${issue.blockId ?? issue.path}`,
+        text: t(`adminEditor.issues.${issue.code}`),
+        blockId: issue.blockId,
+      }))
+    : server.errors.map((e) => ({ key: e.path, text: `${e.path}: ${e.message}`, blockId: null }));
+});
 </script>
 
 <template>
@@ -77,9 +121,49 @@ const pending = computed(() => props.flow.phase.value === 'checking');
             >{{ t(`adminEditor.publish.level.${item.level}`) }}:
           </span>
           {{ message(item) }}
+          <ul v-if="item.media?.length" class="ed-checklist__media">
+            <li v-for="m in item.media" :key="m.id" :data-media="m.id" dir="auto">
+              <bdi>{{ mediaName(m.id) }}</bdi>
+              <span class="ed-checklist__state">{{ t(`adminEditor.license.${m.state}`) }}</span>
+            </li>
+          </ul>
+          <ul v-if="item.id === 'server' && item.level === 'fail'" class="ed-checklist__media">
+            <li v-for="row in serverRows" :key="row.key">
+              {{ row.text }}
+              <button
+                v-if="row.blockId"
+                class="ed-link-btn"
+                type="button"
+                @click="emit('goto', row.blockId)"
+              >
+                {{ t('adminEditor.validation.goto') }}
+              </button>
+            </li>
+          </ul>
         </span>
       </li>
     </ul>
+
+    <p v-if="flow.lookup.value === 'loading' && !pending" class="ed-hint" role="status">
+      {{ t('adminEditor.publish.lookingUp') }}
+    </p>
+    <p v-if="flow.lookup.value === 'failed'" class="ed-error ed-publish__error" role="alert">
+      {{ t('adminEditor.publish.lookupFailed') }}
+      <AgButton size="sm" variant="secondary" @click="flow.recheck()">{{
+        t('actions.retry')
+      }}</AgButton>
+    </p>
+    <p v-if="flow.serverFailed.value" class="ed-error ed-publish__error" role="alert">
+      {{ t('adminEditor.publish.serverFailed') }}
+      <AgButton size="sm" variant="secondary" @click="flow.recheck()">{{
+        t('actions.retry')
+      }}</AgButton>
+    </p>
+
+    <label v-if="flow.licenceWarning.value" class="ed-ack">
+      <input v-model="licenceAck" type="checkbox" />
+      <span>{{ t('adminEditor.publish.ack') }}</span>
+    </label>
 
     <div class="ed-publish__schedule">
       <SwitchField
@@ -101,9 +185,22 @@ const pending = computed(() => props.flow.phase.value === 'checking');
       </p>
     </div>
 
-    <p v-if="flow.error.value" class="ed-error ed-publish__error" role="alert">
-      {{ t(`adminEditor.publish.error.${flow.error.value.code}`) }}
-    </p>
+    <div v-if="flow.error.value" class="ed-error ed-publish__error" role="alert">
+      <p>{{ errorText }}</p>
+      <ul v-if="flow.error.value.details.length" class="ed-checklist__media">
+        <li v-for="(detail, index) in flow.error.value.details" :key="index">
+          {{ detailText(detail) }}
+        </li>
+      </ul>
+      <AgButton
+        v-if="flow.error.value.code !== 'content_unsafe'"
+        size="sm"
+        variant="secondary"
+        @click="flow.confirm()"
+      >
+        {{ t('actions.retry') }}
+      </AgButton>
+    </div>
 
     <PrototypeNote :text="t('adminEditor.prototype.publish')" />
 

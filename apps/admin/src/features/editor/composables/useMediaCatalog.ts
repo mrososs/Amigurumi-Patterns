@@ -15,6 +15,7 @@ export function assetToRef(asset: MediaAsset): MediaRef | null {
     variants: [first, ...rest],
     placeholder: null,
     altText: asset.altText,
+    licenseStatus: asset.license.status,
   };
 }
 
@@ -42,7 +43,22 @@ export function createMediaRegistry() {
     assets.value = { ...assets.value, ...nextAssets };
   }
 
-  return { refs, licenses, assets, register };
+  /**
+   * Media that arrived with a stored pattern (`AdminPattern.media`). A ref without `licenseStatus` says nothing about
+   * the licence (older server): it stays unknown, never assumed confirmed. Library listings, which are fresher, win.
+   */
+  function seed(media: Readonly<Record<string, MediaRef>>) {
+    const nextLicenses: Record<string, LicenseStatus> = {};
+    for (const [id, ref] of Object.entries(media)) {
+      if (ref.licenseStatus !== undefined && licenses.value[id] === undefined) {
+        nextLicenses[id] = ref.licenseStatus;
+      }
+    }
+    refs.value = { ...refs.value, ...media };
+    licenses.value = { ...licenses.value, ...nextLicenses };
+  }
+
+  return { refs, licenses, assets, register, seed };
 }
 
 export type MediaRegistry = ReturnType<typeof createMediaRegistry>;
@@ -105,4 +121,42 @@ export async function preloadMedia(
   } catch {
     // Badges and the licence check degrade to "unknown"; the picker retries on open.
   }
+}
+
+/** Library pages fetched while looking for the licence of media a pattern uses (100 each). */
+export const LICENCE_LOOKUP_MAX_PAGES = 5;
+
+export interface LicenceLookup {
+  /** Ids whose licence is still unknown after the lookup. */
+  unresolved: string[];
+  /** A request failed, so `unresolved` may include assets that do exist. */
+  failed: boolean;
+}
+
+/**
+ * Finds the licence of every id in `ids`. Ids that came with the pattern (`MediaRef.licenseStatus`) or with an
+ * earlier library page are already known; for the rest the library is paged (bounded) until each one is found.
+ * Never reports an id as confirmed unless the server said so.
+ */
+export async function lookupLicences(
+  client: Pick<ApiClient, 'call'>,
+  registry: MediaRegistry,
+  ids: Iterable<string>,
+): Promise<LicenceLookup> {
+  const wanted = [...new Set(ids)];
+  const unknown = () => wanted.filter((id) => registry.licenses.value[id] === undefined);
+  let missing = unknown();
+  let failed = false;
+  for (let page = 1; missing.length > 0 && page <= LICENCE_LOOKUP_MAX_PAGES; page += 1) {
+    try {
+      const result = await client.call('adminListMedia', { query: { page, pageSize: 100 } });
+      registry.register(result.items);
+      missing = unknown();
+      if (!result.hasMore) break;
+    } catch {
+      failed = true;
+      break;
+    }
+  }
+  return { unresolved: missing, failed };
 }

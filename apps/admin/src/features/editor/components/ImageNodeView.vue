@@ -1,10 +1,11 @@
 <script setup lang="ts">
-import { computed } from 'vue';
+import { computed, ref, watch } from 'vue';
 import { NodeViewWrapper, nodeViewProps } from '@tiptap/vue-3';
 import { useI18n } from 'vue-i18n';
 import { Trash2 } from '@lucide/vue';
 import { ICON_STROKE } from '@amigurumi/design-tokens';
 import type { MediaRef } from '@amigurumi/contracts';
+import { deliveryUrl } from '../model/mediaMap.ts';
 
 // Tiptap supplies the prop definitions at runtime (nodeViewProps), so the type-based form does not apply here.
 // eslint-disable-next-line vue/define-props-declaration
@@ -18,9 +19,12 @@ const media = computed<MediaRef | undefined>(() => {
   return typeof id === 'string' && getMedia ? getMedia(id) : undefined;
 });
 
-const src = computed(() => {
-  const variants = [...(media.value?.variants ?? [])].sort((a, b) => a.width - b.width);
-  return (variants.find((v) => v.width >= 480) ?? variants[variants.length - 1])?.url;
+/** Draft media is only readable through the admin origin, so the URL is mapped by `adminMediaUrl`. */
+const src = computed(() => deliveryUrl(media.value?.variants, 480));
+/** The file is gone (deleted, 404) or cannot be read: a labelled placeholder, never a broken image. */
+const failed = ref(false);
+watch(src, () => {
+  failed.value = false;
 });
 
 const alt = computed(() => String(props.node.attrs.alt ?? ''));
@@ -42,8 +46,22 @@ function setAttr(name: 'alt' | 'caption', event: Event) {
     contenteditable="false"
   >
     <div class="ed-image__frame" data-drag-handle>
-      <img v-if="src" class="ed-image__img" :src="src" :alt="alt" draggable="false" />
-      <div v-else class="ed-image__missing">{{ t('adminEditor.image.unavailable') }}</div>
+      <img
+        v-if="src && !failed"
+        class="ed-image__img"
+        :src="src"
+        :alt="alt"
+        draggable="false"
+        @error="failed = true"
+      />
+      <div
+        v-else
+        class="ed-image__missing"
+        role="img"
+        :aria-label="alt || t('adminEditor.image.unavailable')"
+      >
+        {{ t('adminEditor.image.unavailable') }}
+      </div>
       <button
         class="ed-image__remove"
         type="button"

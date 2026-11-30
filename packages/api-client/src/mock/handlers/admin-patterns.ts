@@ -92,6 +92,7 @@ export const adminPatternHandlers: HandlerGroup<
   | 'adminUpdatePattern'
   | 'adminPublishPattern'
   | 'adminUnpublishPattern'
+  | 'adminArchivePattern'
   | 'adminDeletePattern'
   | 'adminValidateArticle'
 > = {
@@ -244,6 +245,16 @@ export const adminPatternHandlers: HandlerGroup<
     if (!p) return notFound('Pattern');
     p.status = 'draft';
     p.publishedAt = null;
+    p.scheduledFor = null;
+    p.updatedAt = now.toISOString();
+    return ok(toAdminPattern(db, p));
+  }),
+
+  // Hidden from readers exactly like a draft (isPublished is false), but readers' notes and progress are kept.
+  adminArchivePattern: withAdmin(({ db, input, now }) => {
+    const p = db.patterns.get(input.params.id);
+    if (!p) return notFound('Pattern');
+    p.status = 'archived';
     p.scheduledFor = null;
     p.updatedAt = now.toISOString();
     return ok(toAdminPattern(db, p));

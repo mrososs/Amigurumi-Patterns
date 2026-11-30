@@ -25,6 +25,8 @@ export const en = {
     edit: 'Edit',
     more: 'More actions for {title}',
     unpublish: 'Unpublish',
+    archive: 'Archive',
+    restore: 'Restore as draft',
     delete: 'Delete',
   },
   empty: {
@@ -38,13 +40,15 @@ export const en = {
       'Patterns that use them can be edited and previewed, but cannot go live in production until the licence is confirmed.',
     review: 'Review in media library',
     rowWarning: 'Cover photo licence is not confirmed',
+    rowUnknown: 'Cover photo licence is unknown',
   },
   delete: {
     title: 'Delete this pattern?',
     body: '“{title}” will be removed from the app. Readers’ saved copies and notes will show as unavailable. This cannot be undone.',
-    tip: 'Tip: unpublish instead to hide it without deleting.',
+    tip: 'Tip: archive it instead to hide it from readers without deleting anything.',
     confirm: 'Delete permanently',
     unpublishInstead: 'Unpublish instead',
+    archiveInstead: 'Archive instead',
     ownerOnly: 'Only an owner can delete patterns.',
     done: 'Pattern deleted',
     forbidden: 'You do not have permission to delete patterns.',
@@ -52,6 +56,19 @@ export const en = {
     notFound: 'This pattern no longer exists.',
   },
   unpublish: { done: 'Pattern unpublished', failed: 'Could not unpublish this pattern' },
+  archive: {
+    title: 'Archive this pattern?',
+    body: '“{title}” will be hidden from readers, like a draft. Nothing is deleted: the pattern keeps its history and readers’ own notes stay with the readers. You can restore it as a draft at any time.',
+    confirm: 'Archive pattern',
+    done: 'Pattern archived',
+    notAllowed: 'Only owners and editors can archive patterns.',
+  },
+  restore: {
+    title: 'Restore this pattern as a draft?',
+    body: '“{title}” becomes a draft again. It stays hidden from readers until you publish it.',
+    confirm: 'Restore as draft',
+    done: 'Pattern restored as a draft',
+  },
 } satisfies MessageTree;
 
 /** Compile-time parity: `ar` must have exactly the keys of `en`. */
@@ -80,6 +97,8 @@ export const ar: Mirror<typeof en> = {
     edit: 'تعديل',
     more: 'المزيد من الإجراءات لـ {title}',
     unpublish: 'إلغاء النشر',
+    archive: 'أرشفة',
+    restore: 'استعادة كمسودة',
     delete: 'حذف',
   },
   empty: {
@@ -93,13 +112,15 @@ export const ar: Mirror<typeof en> = {
       'يمكن تعديل الباترونات التي تستخدمها ومعاينتها، لكن لا يمكن نشرها في النسخة الفعلية قبل تأكيد الترخيص.',
     review: 'مراجعتها في مكتبة الوسائط',
     rowWarning: 'ترخيص صورة الغلاف غير مؤكد',
+    rowUnknown: 'ترخيص صورة الغلاف غير معروف',
   },
   delete: {
     title: 'حذف هذا الباترون؟',
     body: 'سيتم إزالة «{title}» من التطبيق. ستظهر النسخ المحفوظة والملاحظات لدى القارئات كغير متاحة. لا يمكن التراجع.',
-    tip: 'نصيحة: إلغاء النشر يخفي الباترون دون حذفه.',
+    tip: 'نصيحة: الأرشفة تخفي الباترون عن القارئات دون حذف أي شيء.',
     confirm: 'حذف نهائياً',
     unpublishInstead: 'إلغاء النشر بدلاً من الحذف',
+    archiveInstead: 'أرشفة بدلاً من الحذف',
     ownerOnly: 'المالكة وحدها تستطيع حذف الباترونات.',
     done: 'تم حذف الباترون',
     forbidden: 'ليست لديك صلاحية حذف الباترونات.',
@@ -107,4 +128,17 @@ export const ar: Mirror<typeof en> = {
     notFound: 'هذا الباترون لم يعد موجوداً.',
   },
   unpublish: { done: 'تم إلغاء نشر الباترون', failed: 'تعذّر إلغاء نشر هذا الباترون' },
+  archive: {
+    title: 'أرشفة هذا الباترون؟',
+    body: 'سيُخفى «{title}» عن القارئات مثل المسودة. لا يُحذف شيء: يحتفظ الباترون بسجله وتبقى ملاحظات القارئات الخاصة لدى أصحابها. يمكنك استعادته كمسودة في أي وقت.',
+    confirm: 'أرشفة الباترون',
+    done: 'تمت أرشفة الباترون',
+    notAllowed: 'المالكة والمحررة فقط تستطيعان أرشفة الباترونات.',
+  },
+  restore: {
+    title: 'استعادة هذا الباترون كمسودة؟',
+    body: 'يعود «{title}» مسودة. يبقى مخفياً عن القارئات حتى تنشريه.',
+    confirm: 'استعادة كمسودة',
+    done: 'تمت استعادة الباترون كمسودة',
+  },
 };

@@ -28,6 +28,16 @@ const rangeOptions = computed<FilterOption[]>(() =>
   RANGES.map((r) => ({ value: r, label: t(`adminMisc.analytics.range.${rangeKey(r)}`) })),
 );
 const rangeText = computed(() => t(`adminMisc.analytics.range.${rangeKey(range.value)}`));
+const noActivity = computed(() => {
+  const totals = data.value?.totals;
+  return (
+    totals !== undefined &&
+    totals.patternOpens === 0 &&
+    totals.completions === 0 &&
+    totals.activeUsers === 0 &&
+    totals.newUsers === 0
+  );
+});
 const sample = computed(() => data.value?.isSampleData === true);
 
 function setRange(value: string) {
@@ -86,6 +96,14 @@ const cards = computed(() => {
           :sample="sample"
         />
       </div>
+      <p
+        v-if="noActivity"
+        class="adm-banner adm-banner--info"
+        role="note"
+        data-testid="no-activity"
+      >
+        {{ t('adminMisc.analytics.noActivity') }}
+      </p>
       <template v-if="data">
         <AnalyticsCharts :data="data" />
         <TopPatternsTable :rows="data.topPatterns" :sample="sample" />

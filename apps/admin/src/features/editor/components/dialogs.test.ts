@@ -1,6 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { flushPromises } from '@vue/test-utils';
-import { ref } from 'vue';
 import {
   article as buildArticle,
   paragraph,
@@ -12,7 +11,7 @@ import { usePublishFlow } from '../composables/usePublishFlow.ts';
 import { checkArticle } from '../model/issues.ts';
 import { editorJsonToArticle } from '../model/toArticle.ts';
 import { apiError, applyUpdate, createFakeApi, ok } from '../testing/fakeTransport.ts';
-import { COVER_ID, samplePattern } from '../testing/fixtures.ts';
+import { COVER_ID, registryWith, samplePattern } from '../testing/fixtures.ts';
 import { mountWithContext } from '../testing/mount.ts';
 import ConflictDialog from './ConflictDialog.vue';
 import PublishDialog from './PublishDialog.vue';
@@ -126,7 +125,7 @@ describe('publish dialog', () => {
       client: api.client,
       draft,
       getArticleJson: () => pattern.article.content,
-      licenseById: ref({ [COVER_ID]: 'confirmed' }),
+      registry: registryWith({ [COVER_ID]: 'confirmed' }),
       notify: vi.fn(),
     });
     const wrapper = mountWithContext(PublishDialog, { flow }, { draft });

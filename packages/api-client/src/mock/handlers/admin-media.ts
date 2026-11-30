@@ -1,12 +1,22 @@
 import type { MediaAsset } from '@amigurumi/contracts';
 import { WIDTHS, absoluteUrl } from '../fixtures/photos.ts';
+import { buildUploadUrl } from '../upload.ts';
 import { fail, ok, type HandlerGroup } from '../types.ts';
 import { notFound, paginate, withAdmin } from './util.ts';
 import { mediaUsage, mediaView, normalizeSearch } from './views.ts';
 
-/** Uploaded files are not stored anywhere in the mock, so every upload displays this registered photograph. */
+/** Fallback display image when the runtime cannot make an object URL for uploaded bytes. */
 const UPLOAD_PLACEHOLDER = '/photos/step-1.jpg';
-const UPLOAD_ORIGIN = 'https://uploads.mock.amigurumi.test';
+
+/** A URL the browser can display for bytes the mock holds: an object URL, or the placeholder photograph. */
+function displayUrl(blob: Blob | undefined): string {
+  try {
+    if (blob && typeof URL.createObjectURL === 'function') return URL.createObjectURL(blob);
+  } catch {
+    // Fall through to the placeholder.
+  }
+  return absoluteUrl(UPLOAD_PLACEHOLDER);
+}
 
 export const adminMediaHandlers: HandlerGroup<
   | 'adminListMedia'
@@ -22,6 +32,7 @@ export const adminMediaHandlers: HandlerGroup<
       .filter(
         (m) =>
           (!q.license || m.license.status === q.license) &&
+          (q.unused === undefined || mediaUsage(db, m.id) === 0) &&
           (!needle ||
             normalizeSearch(`${m.fileName} ${m.altText.ar ?? ''} ${m.altText.en ?? ''}`).includes(
               needle,
@@ -42,14 +53,16 @@ export const adminMediaHandlers: HandlerGroup<
       mimeType: input.body.mimeType,
       bytes: input.body.bytes,
       createdAt: now.toISOString(),
+      received: false,
     });
+    const expiresAtMs = now.getTime() + 15 * 60 * 1000;
     return ok(
       {
         mediaId,
-        uploadUrl: `${UPLOAD_ORIGIN}/upload/${mediaId}`,
+        uploadUrl: buildUploadUrl(db, mediaId, expiresAtMs),
         method: 'PUT' as const,
         headers: { 'content-type': input.body.mimeType },
-        expiresAt: new Date(now.getTime() + 15 * 60 * 1000).toISOString(),
+        expiresAt: new Date(Math.floor(expiresAtMs / 1000) * 1000).toISOString(),
       },
       201,
     );
@@ -62,13 +75,20 @@ export const adminMediaHandlers: HandlerGroup<
         ? fail('conflict', 'Upload already completed')
         : notFound('Upload');
     }
+    // Step 3 verifies what step 2 stored: no bytes, no asset.
+    const stored = db.mediaContent.get(input.params.id);
+    if (!pending.received || !stored) {
+      return fail('content_unsafe', 'The image bytes were not uploaded to the upload target', [
+        { path: 'id', message: 'Upload the file to the target first' },
+      ]);
+    }
     const body = input.body;
-    const url = absoluteUrl(UPLOAD_PLACEHOLDER);
+    const url = displayUrl(stored.blob);
     const asset: MediaAsset = {
       id: input.params.id,
       fileName: pending.fileName,
       mimeType: pending.mimeType,
-      bytes: pending.bytes,
+      bytes: stored.blob.size,
       width: 731,
       height: 730,
       variants: WIDTHS.map((width) => ({ width, url })),

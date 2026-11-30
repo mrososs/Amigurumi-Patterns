@@ -1,5 +1,5 @@
 import { computed, reactive, ref, shallowRef, watch } from 'vue';
-import { isApiClientError, type ApiClient } from '@amigurumi/api-client';
+import { isApiClientError, type ApiClient, type FieldIssue } from '@amigurumi/api-client';
 import type { AdminPattern, MediaRef } from '@amigurumi/contracts';
 import { debounce } from './debounce.ts';
 import {
@@ -12,7 +12,7 @@ import {
   type PatternForm,
   type PatternMeta,
 } from '../model/form.ts';
-import type { ArticleCheck } from '../model/issues.ts';
+import { issuesFromServer, type ArticleCheck, type ArticleIssue } from '../model/issues.ts';
 import { buildSaveRequest, type SavedSnapshot } from '../model/saveRequest.ts';
 import { slugify } from '../model/slug.ts';
 
@@ -28,8 +28,8 @@ export interface DraftOptions {
   /** Milliseconds after the last change before a draft is saved. `0` disables autosave. */
   autosaveDelay?: number;
   now?: () => number;
-  /** Media assets referenced by saved articles are merged in here (keyed by media id). */
-  media?: { value: Record<string, MediaRef> };
+  /** Media delivered with every stored pattern the API returns (keyed by media id): the host keeps its registry current. */
+  onStoredMedia?: (media: Record<string, MediaRef>) => void;
   /** Runs the editor's pending (debounced) validation so a save never works from a stale result. */
   flushValidation?: () => void;
   /** "Reload theirs": the host replaces the editor content with the stored article. */
@@ -41,6 +41,18 @@ export interface ConflictState {
   theirs: AdminPattern | null;
   loading: boolean;
   failed: boolean;
+  /** The stored revision as reported by the 409 itself (`details[0].message`), when it was readable. */
+  currentRevision: number | null;
+}
+
+/**
+ * The real API answers `409 revision_conflict` with the stored revision in `details[0].message`
+ * (`[{ path: 'revision', message: '2' }]`). Anything that is not a positive integer is ignored.
+ */
+export function conflictRevision(error: unknown): number | null {
+  if (!isApiClientError(error)) return null;
+  const value = Number(error.details[0]?.message);
+  return Number.isInteger(value) && value >= 1 ? value : null;
 }
 
 /**
@@ -66,11 +78,17 @@ export function usePatternDraft(options: DraftOptions) {
 
   const saveState = ref<SaveState>('idle');
   const saveError = ref<string | null>(null);
+  /** Server-side details of the last failed save (the UI translates the code), and those that point into the article. */
+  const saveDetails = ref<readonly FieldIssue[]>([]);
+  const serverIssues = shallowRef<readonly ArticleIssue[]>([]);
   const lastSavedAt = ref<number | null>(loaded ? Date.parse(loaded.updatedAt) : null);
   const showFormErrors = ref(false);
   const conflict = ref<ConflictState | null>(null);
   const conflictOpen = ref(false);
   let inflight: Promise<SaveOutcome> | null = null;
+  let queued: Promise<SaveOutcome> | null = null;
+  let queuedReason: SaveReason = 'auto';
+  let queuedForce = false;
 
   // ── derived state ────────────────────────────────────────────────────
   const fieldsSig = computed(() => JSON.stringify(formToFields(form)));
@@ -81,6 +99,8 @@ export function usePatternDraft(options: DraftOptions) {
   );
   const formIssues = computed(() => validateForm(form));
   const isNew = computed(() => patternId.value === null);
+  /** An archived pattern is read-only until it is restored to a draft. */
+  const readOnly = computed(() => meta.value.status === 'archived');
   const autosaveEnabled = computed(
     () =>
       (options.autosaveDelay ?? 2500) > 0 &&
@@ -100,6 +120,7 @@ export function usePatternDraft(options: DraftOptions) {
   // ── article ───────────────────────────────────────────────────────────
   /** Called by the editor on every change with the content signature (drives the unsaved indicator). */
   function setSignature(sig: string) {
+    if (sig !== articleSig.value) serverIssues.value = [];
     articleSig.value = sig;
     if (snapshotPending) {
       // The first state after load (or after "reload theirs") is the stored content by definition.
@@ -114,7 +135,7 @@ export function usePatternDraft(options: DraftOptions) {
   }
 
   function mergeMedia(pattern: AdminPattern) {
-    if (options.media) options.media.value = { ...options.media.value, ...pattern.media };
+    options.onStoredMedia?.(pattern.media);
   }
 
   // ── saving ────────────────────────────────────────────────────────────
@@ -143,6 +164,7 @@ export function usePatternDraft(options: DraftOptions) {
     const sent: SavedSnapshot = { fields: formToFields(form), contentSig: articleSig.value };
     saveState.value = 'saving';
     saveError.value = null;
+    saveDetails.value = [];
     try {
       const saved =
         request.kind === 'create'
@@ -159,35 +181,66 @@ export function usePatternDraft(options: DraftOptions) {
       lastSavedAt.value = now();
       conflict.value = null;
       conflictOpen.value = false;
+      serverIssues.value = [];
       saveState.value = 'saved';
       return 'saved';
     } catch (error) {
       if (isApiClientError(error) && error.code === 'revision_conflict') {
         saveState.value = 'conflict';
-        void openConflict();
+        void openConflict(conflictRevision(error));
         return 'conflict';
       }
+      // Anything else (network, 5xx, validation): nothing was saved, the edit stays dirty and the guard stays armed.
       saveState.value = 'error';
       saveError.value = isApiClientError(error) ? error.code : 'unknown';
+      if (isApiClientError(error)) {
+        saveDetails.value = error.details;
+        if (error.code === 'validation_failed' || error.code === 'content_unsafe') {
+          serverIssues.value = issuesFromServer(error.details, check.article);
+        }
+      }
       return 'error';
     }
   }
 
-  /** Saves now. Concurrent calls queue behind the one in flight, so the revision is never reused. */
-  async function save(reason: SaveReason = 'manual', force = false): Promise<SaveOutcome> {
-    autosave.cancel();
-    while (inflight) await inflight.catch(() => undefined);
+  function start(reason: SaveReason, force: boolean): Promise<SaveOutcome> {
+    if (readOnly.value) return Promise.resolve('blocked');
     if (saveState.value === 'conflict' && !force) {
       if (reason !== 'auto') conflictOpen.value = true;
-      return 'conflict';
+      return Promise.resolve('conflict');
     }
     const run = runSave(reason, force);
     inflight = run;
-    try {
-      return await run;
-    } finally {
-      inflight = null;
-    }
+    const release = () => {
+      if (inflight === run) inflight = null;
+    };
+    run.then(release, release);
+    return run;
+  }
+
+  /**
+   * Saves now. At most one save is in flight: callers that arrive meanwhile share ONE follow-up save that starts
+   * when the current one has finished and reads the latest state, so the revision is never reused and edits made
+   * during a save are never lost.
+   */
+  function save(reason: SaveReason = 'manual', force = false): Promise<SaveOutcome> {
+    autosave.cancel();
+    if (!inflight) return start(reason, force);
+    if (reason !== 'auto') queuedReason = reason;
+    queuedForce ||= force;
+    queued ??= inflight
+      .then(
+        () => undefined,
+        () => undefined,
+      )
+      .then(() => {
+        const next = { reason: queuedReason, force: queuedForce };
+        queued = null;
+        queuedReason = 'auto';
+        queuedForce = false;
+        return start(next.reason, next.force);
+      });
+    return queued;
   }
 
   const autosave = debounce(() => {
@@ -208,18 +261,23 @@ export function usePatternDraft(options: DraftOptions) {
     }
   }
 
-  async function openConflict() {
-    conflict.value = { theirs: null, loading: true, failed: false };
+  async function openConflict(currentRevision: number | null = null) {
+    conflict.value = { theirs: null, loading: true, failed: false, currentRevision };
     conflictOpen.value = true;
     const theirs = await fetchStored();
-    conflict.value = { theirs, loading: false, failed: theirs === null };
+    conflict.value = { theirs, loading: false, failed: theirs === null, currentRevision };
   }
 
   /** Discards the local edit and loads the stored version. */
   async function reloadTheirs(): Promise<boolean> {
     const theirs = conflict.value?.theirs ?? (await fetchStored());
     if (!theirs) {
-      conflict.value = { theirs: null, loading: false, failed: true };
+      conflict.value = {
+        theirs: null,
+        loading: false,
+        failed: true,
+        currentRevision: conflict.value?.currentRevision ?? null,
+      };
       return false;
     }
     Object.assign(form, formFromPattern(theirs));
@@ -232,19 +290,29 @@ export function usePatternDraft(options: DraftOptions) {
     lastSavedAt.value = Date.parse(theirs.updatedAt);
     conflict.value = null;
     conflictOpen.value = false;
+    serverIssues.value = [];
     saveState.value = 'idle';
     return true;
   }
 
-  /** Overwrites the stored version with the local edit, on top of the stored revision. Explicit choice only. */
+  /**
+   * Overwrites the stored version with the local edit, on top of the stored revision: the next request carries
+   * `expectedRevision = current` and `article.revision = current + 1`. The current revision comes from the 409
+   * (`details[0].message`); only when that was unreadable is the stored pattern fetched. Explicit choice only.
+   */
   async function keepMine(): Promise<SaveOutcome> {
-    const theirs = conflict.value?.theirs ?? (await fetchStored());
-    if (!theirs) {
-      conflict.value = { theirs: null, loading: false, failed: true };
+    let current = conflict.value?.currentRevision ?? null;
+    let theirs = conflict.value?.theirs ?? null;
+    if (current === null) {
+      theirs ??= await fetchStored();
+      current = theirs?.article.revision ?? null;
+    }
+    if (current === null) {
+      conflict.value = { theirs: null, loading: false, failed: true, currentRevision: null };
       return 'error';
     }
-    revision.value = theirs.article.revision;
-    meta.value = metaFromPattern(theirs);
+    revision.value = current;
+    if (theirs) meta.value = metaFromPattern(theirs);
     saveState.value = 'idle';
     return save('manual', true);
   }
@@ -253,7 +321,7 @@ export function usePatternDraft(options: DraftOptions) {
     conflictOpen.value = false;
   }
 
-  /** Called after publish / unpublish with the pattern the API returned. */
+  /** Called after publish / unpublish / archive with the pattern the API returned. */
   function adoptStored(pattern: AdminPattern) {
     revision.value = pattern.article.revision;
     meta.value = metaFromPattern(pattern);
@@ -267,11 +335,14 @@ export function usePatternDraft(options: DraftOptions) {
     revision,
     meta,
     isNew,
+    readOnly,
     dirty,
     formIssues,
     showFormErrors,
     saveState,
     saveError,
+    saveDetails,
+    serverIssues,
     lastSavedAt,
     autosaveEnabled,
     conflict,
@@ -283,7 +354,7 @@ export function usePatternDraft(options: DraftOptions) {
     reloadTheirs,
     keepMine,
     closeConflict,
-    showConflict: openConflict,
+    showConflict: (currentRevision: number | null = null) => openConflict(currentRevision),
     adoptStored,
     /** Test and teardown hook. */
     dispose: () => {

@@ -7,7 +7,12 @@ import {
 import type { RenderedAnnotation } from '@amigurumi/article-renderer';
 import type { Highlight, HighlightColor, StickyNote } from '@amigurumi/contracts';
 
-export type AnnotationStatus = 'exact' | 'relocated' | 'orphaned';
+/**
+ * - `exact`: same text at the same place. `relocated`: found again at another place after an edit.
+ * - `orphaned`: the text is gone or ambiguous (never attached to a guess).
+ * - `unavailable`: the pattern itself cannot be read (unpublished, archived, removed), so nothing can be resolved.
+ */
+export type AnnotationStatus = 'exact' | 'relocated' | 'orphaned' | 'unavailable';
 
 /** One highlight or note, ready for the notes lists and (unless orphaned) the article. */
 export interface AnnotationEntry {
@@ -20,6 +25,8 @@ export interface AnnotationEntry {
   createdAt: string;
   updatedAt: string | null;
   status: AnnotationStatus;
+  /** The article was edited since the annotation was made (its `articleRevision` differs from the current one). */
+  outdated: boolean;
   /** Where it lives in the CURRENT article; `null` when orphaned (never a guess). */
   location: { blockId: string; start: number; end: number } | null;
 }
@@ -71,18 +78,24 @@ function sourcesOf(highlights: readonly Highlight[], notes: readonly StickyNote[
  *   the notes list can show them with a "location changed" label.
  */
 export function resolveAnnotations(
-  article: ArticleDocument,
+  article: ArticleDocument | null,
   highlights: readonly Highlight[],
   notes: readonly StickyNote[],
 ): ResolvedAnnotations {
-  const order = new Map(listTextBlocks(article).map((b, index) => [b.id, index]));
+  const order = new Map((article ? listTextBlocks(article) : []).map((b, index) => [b.id, index]));
 
   const entries = sourcesOf(highlights, notes).map((source): AnnotationEntry => {
+    // Without a readable article (pattern unpublished or removed) nothing can be placed: keep the stored quote only.
+    if (!article) return { ...source, status: 'unavailable', outdated: false, location: null };
+    const outdated = source.anchor.articleRevision !== article.revision;
     const resolved = resolveAnchor(article, source.anchor);
-    if (resolved.status === 'orphaned') return { ...source, status: 'orphaned', location: null };
+    if (resolved.status === 'orphaned') {
+      return { ...source, status: 'orphaned', outdated, location: null };
+    }
     return {
       ...source,
       status: resolved.status,
+      outdated,
       location: { blockId: resolved.blockId, start: resolved.start, end: resolved.end },
     };
   });

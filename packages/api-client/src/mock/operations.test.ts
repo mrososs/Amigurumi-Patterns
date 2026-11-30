@@ -4,7 +4,18 @@ import { createSeed } from './fixtures/index.ts';
 import { MOCK_CREDENTIALS } from './fixtures/readers.ts';
 import { createHandlers } from './handlers/index.ts';
 import { AD_BASE, ANNOTATION_BASE, BROADCAST_BASE, MOCK_IDS, USER_BASE, uuid } from './ids.ts';
-import { createKit, idOf, signInAdmin, signInDemo, type Kit } from './testkit.ts';
+import { MockMailbox } from './mailbox.ts';
+import { mediaIdOf } from './fixtures/photos.ts';
+import {
+  createKit,
+  idOf,
+  imageBlob,
+  registerReader,
+  signInAdmin,
+  signInDemo,
+  uploadToTarget,
+  type Kit,
+} from './testkit.ts';
 
 const ELLIE = idOf('ellie-elephant', 'ar');
 const BUNNY = idOf('sweet-bunny', 'en');
@@ -24,6 +35,9 @@ const reader = async (k: Kit): Promise<Kit> => {
   await signInDemo(k);
   return k;
 };
+
+/** Registers 'new.reader@example.test' (unverified) and stays signed in as that reader. */
+const registerNew = async (k: Kit): Promise<void> => registerReader(k, 'new.reader@example.test');
 
 const patternBody = (k: Kit) => {
   const source = k.db.patterns.get(ELLIE);
@@ -294,9 +308,8 @@ const CASES = {
     }),
   adminCompleteMediaUpload: async (k) => {
     const a = await admin(k, 'editor');
-    const target = await a.client.call('adminCreateMediaUpload', {
-      body: { fileName: 'new.png', mimeType: 'image/png', bytes: 2048 },
-    });
+    const { target, put } = await uploadToTarget(a, imageBlob(2048), 'new.png');
+    expect(put.ok).toBe(true);
     return a.client.call('adminCompleteMediaUpload', {
       params: { id: target.mediaId },
       body: {
@@ -381,6 +394,47 @@ const CASES = {
         reservedHeight: 120,
       },
     }),
+
+  // ── Contract update 2 ────────────────────────────────────────────────
+  verifyEmail: async (k) => {
+    await registerNew(k);
+    const mail = MockMailbox.latest('verify-email', 'new.reader@example.test');
+    return k.client.call('verifyEmail', { body: { token: mail?.token ?? '' } });
+  },
+  resendVerification: async (k) => {
+    await registerNew(k);
+    return k.client.call('resendVerification');
+  },
+  uploadMyAvatar: async (k) =>
+    (await reader(k)).client.callRaw('uploadMyAvatar', { upload: imageBlob(500, 'image/png') }),
+  getMyAvatar: async (k) => {
+    const r = await reader(k);
+    await r.client.callRaw('uploadMyAvatar', { upload: imageBlob(500, 'image/webp') });
+    return r.client.callRaw('getMyAvatar');
+  },
+  deleteMyAvatar: async (k) => (await reader(k)).client.call('deleteMyAvatar'),
+  getMedia: (k) => k.client.callRaw('getMedia', { params: { id: mediaIdOf('elephant') } }),
+  adminUploadMediaContent: async (k) => {
+    const a = await admin(k, 'editor');
+    const { put } = await uploadToTarget(a, imageBlob(300, 'image/jpeg'), 'x.jpg');
+    expect(put.status).toBe(200);
+    return put;
+  },
+  adminChangePassword: async (k) =>
+    (await admin(k)).client.call('adminChangePassword', {
+      body: { currentPassword: 'admin-password-1', newPassword: 'a-new-admin-password' },
+    }),
+  adminArchivePattern: async (k) =>
+    (await admin(k, 'editor')).client.call('adminArchivePattern', { params: { id: ELLIE } }),
+  adminGetSettings: async (k) => (await admin(k, 'analyst')).client.call('adminGetSettings'),
+  adminUpdateSettings: async (k) =>
+    (await admin(k)).client.call('adminUpdateSettings', {
+      body: { minSupportedAppVersion: '0.2.0', voiceReaderEnabled: false },
+    }),
+  adminSetFeaturedPatterns: async (k) =>
+    (await admin(k, 'editor')).client.call('adminSetFeaturedPatterns', {
+      body: { patternIds: [BUNNY, ELLIE] },
+    }),
 } satisfies Record<OperationId, (kit: Kit) => Promise<unknown>>;
 
 /** Operations that need a database without the third ad slot, so a new placement does not clash. */
@@ -392,9 +446,9 @@ function kitFor(id: OperationId): Kit {
 }
 
 describe('mock adapter completeness', () => {
-  it('implements all 80 operations of the route table', () => {
+  it('implements all 92 operations of the route table', () => {
     const ids = routes.map((r) => r.operationId).sort();
-    expect(ids).toHaveLength(80);
+    expect(ids).toHaveLength(92);
     expect(Object.keys(createHandlers()).sort()).toEqual(ids);
     expect(Object.keys(CASES).sort()).toEqual(ids);
     for (const handler of Object.values(createHandlers())) expect(typeof handler).toBe('function');

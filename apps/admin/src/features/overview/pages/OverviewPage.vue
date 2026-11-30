@@ -2,8 +2,10 @@
 import { computed } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useAdminSessionStore } from '../../../stores/session.ts';
+import ErrorState from '../../../shared/ui/ErrorState.vue';
 import PageHeader from '../../../shared/ui/PageHeader.vue';
 import { OVERVIEW_RANGE, useOverviewData } from '../composables/useOverviewData.ts';
+import FeaturedOnHome from '../components/FeaturedOnHome.vue';
 import EngagementCard from '../components/EngagementCard.vue';
 import LanguageCard from '../components/LanguageCard.vue';
 import OverviewStats from '../components/OverviewStats.vue';
@@ -32,6 +34,11 @@ const opens = computed(() =>
   <section class="adm-page">
     <PageHeader :title="greeting" :subtitle="t('adminMisc.overview.subtitle')" />
 
+    <ErrorState
+      v-if="data.loadFailed.value"
+      :error="data.recent.error.value"
+      @retry="data.retry()"
+    />
     <QuickActions :can-edit="session.canEdit" />
 
     <OverviewStats
@@ -67,6 +74,7 @@ const opens = computed(() =>
         :sample="data.popularIsSample.value"
       />
     </div>
+    <FeaturedOnHome />
   </section>
 </template>
 

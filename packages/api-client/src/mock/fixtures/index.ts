@@ -1,7 +1,7 @@
 import type { MockSeed } from '../db.ts';
 import { MOCK_IDS } from '../ids.ts';
 import { buildAdPlacements, buildAdmins, buildBroadcasts } from './admin.ts';
-import { buildPatterns } from './patterns.ts';
+import { buildPatterns, designIndexOf, patternIdOf } from './patterns.ts';
 import { allPhotoKeys, buildMediaAsset } from './photos.ts';
 import { buildDemoReaderData } from './reader-data.ts';
 import { buildUsers } from './readers.ts';
@@ -27,6 +27,19 @@ export function createSeed(): MockSeed {
     broadcasts: buildBroadcasts(),
     adPlacements: buildAdPlacements(),
     ...demo,
+    settings: {
+      featuredPatternIds: [
+        patternIdOf(designIndexOf('ellie-elephant'), 'ar'),
+        patternIdOf(designIndexOf('ellie-elephant'), 'en'),
+        patternIdOf(designIndexOf('lumi-baby-doll'), 'ar'),
+        patternIdOf(designIndexOf('lumi-baby-doll'), 'en'),
+        patternIdOf(designIndexOf('sweet-bunny'), 'ar'),
+        patternIdOf(designIndexOf('sweet-bunny'), 'en'),
+      ],
+      minSupportedAppVersion: '0.1.0',
+      voiceReaderEnabled: true,
+      updatedAt: daysAgo(10),
+    },
     readingPrefs: {
       [MOCK_IDS.demoUser]: {
         theme: 'sepia',

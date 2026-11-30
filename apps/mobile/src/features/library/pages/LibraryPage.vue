@@ -10,6 +10,8 @@ import { useSessionStore } from '../../../stores/session.ts';
 import IconButton from '../../reader/components/IconButton.vue';
 import { useLocaleFormat } from '../../reader/composables/useLocaleFormat.ts';
 import { friendlyDate } from '../../reader/lib/dates.ts';
+import { useFavorites } from '../../../shared/favorites/useFavorites.ts';
+import { useToast } from '../../../shared/components/useToast.ts';
 import { useFavoritesList, useProgressList } from '../api.ts';
 import LibraryPatternCard from '../components/LibraryPatternCard.vue';
 import '../../reader/reader.css';
@@ -27,6 +29,8 @@ const signedIn = computed(() => session.isSignedIn);
 const reading = useProgressList('in-progress', signedIn);
 const completed = useProgressList('completed', signedIn);
 const saved = useFavoritesList(signedIn);
+const favorites = useFavorites();
+const toast = useToast();
 
 const active = computed(() => ({ reading, saved, completed })[tab.value]);
 const isLoading = computed(() => signedIn.value && active.value.isPending.value);
@@ -37,6 +41,7 @@ interface Row {
   progress: number | null;
   subtitle: string;
   saved: boolean;
+  unavailable: boolean;
 }
 
 const dayLabels = computed(() => ({ today: t('time.today'), yesterday: t('time.yesterday') }));
@@ -47,6 +52,7 @@ const rows = computed<Row[]>(() => {
       progress: null,
       subtitle: `${t(`difficulty.${i.pattern.difficulty}`)} · ${t('reader.meta.minRead', { n: fmt.number(i.pattern.readingMinutes) })}`,
       saved: true,
+      unavailable: i.pattern.status !== 'published',
     }));
   }
   const source = tab.value === 'reading' ? reading : completed;
@@ -60,6 +66,7 @@ const rows = computed<Row[]>(() => {
             when: friendlyDate(i.progress.lastReadAt, fmt.locale.value, dayLabels.value),
           }),
     saved: false,
+    unavailable: i.pattern.status !== 'published',
   }));
 });
 
@@ -67,6 +74,13 @@ const empty = computed(() => ({
   title: t(`library.empty.${tab.value}Title`),
   body: t(`library.empty.${tab.value}Body`),
 }));
+
+/** Remove an unavailable pattern from "Saved" (the favourites store rolls back on failure). */
+async function removeSaved(pattern: PatternSummary): Promise<void> {
+  const result = await favorites.toggle(pattern.id);
+  if (result.ok) await saved.refetch();
+  else toast(t('library.removeSavedFailed'), 'error');
+}
 
 function open(pattern: PatternSummary): void {
   ionRouter.push(`/pattern/${pattern.id}`);
@@ -146,7 +160,9 @@ function refetch(): void {
               :percent-label="row.progress === null ? '' : fmt.percent(row.progress)"
               :subtitle="row.subtitle"
               :saved="row.saved"
+              :unavailable="row.unavailable"
               @open="open(row.pattern)"
+              @remove="removeSaved(row.pattern)"
             />
           </li>
         </ul>

@@ -32,6 +32,7 @@ export function toMediaRef(asset: MediaAsset): MediaRef {
     variants: asset.variants,
     placeholder: null,
     altText: asset.altText,
+    licenseStatus: asset.license.status,
   };
 }
 
@@ -59,6 +60,7 @@ export function categoryView(db: MockDb, id: string): Category | null {
     name: c.name,
     description: c.description,
     coverMediaId: c.coverMediaId,
+    cover: mediaRef(db, c.coverMediaId),
     sortOrder: c.sortOrder,
     patternCount: publishedCount(db, (p) => p.categoryId === c.id),
   };
@@ -121,7 +123,12 @@ export function mediaMapFor(db: MockDb, p: StoredPattern): Record<string, MediaR
   return out;
 }
 
-export function toDetail(db: MockDb, p: StoredPattern): PatternDetail | null {
+export function toDetail(
+  db: MockDb,
+  p: StoredPattern,
+  /** Omit for anonymous callers. */
+  favorited?: boolean,
+): PatternDetail | null {
   const category = categoryView(db, p.categoryId);
   if (!category) return null;
   return {
@@ -130,6 +137,7 @@ export function toDetail(db: MockDb, p: StoredPattern): PatternDetail | null {
     tags: p.tagIds.flatMap((id) => tagView(db, id) ?? []),
     article: p.article,
     media: mediaMapFor(db, p),
+    ...(favorited === undefined ? {} : { favorited }),
   };
 }
 
@@ -203,8 +211,17 @@ export function mediaUsage(db: MockDb, mediaId: string): number {
     if (p.coverMediaId === mediaId || articleMediaIds(p.article).includes(mediaId)) n += 1;
   }
   for (const c of db.categories.values()) if (c.coverMediaId === mediaId) n += 1;
-  for (const u of db.users.values()) if (u.avatarMediaId === mediaId) n += 1;
   return n;
+}
+
+/** Public while a published pattern (cover or image) or a category cover uses the asset. */
+export function isMediaPublic(db: MockDb, mediaId: string): boolean {
+  for (const p of db.patterns.values()) {
+    if (!isPublished(p)) continue;
+    if (p.coverMediaId === mediaId || articleMediaIds(p.article).includes(mediaId)) return true;
+  }
+  for (const c of db.categories.values()) if (c.coverMediaId === mediaId) return true;
+  return false;
 }
 
 export function mediaView(db: MockDb, asset: MediaAsset): MediaAsset {

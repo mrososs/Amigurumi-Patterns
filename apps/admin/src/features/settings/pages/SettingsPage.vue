@@ -10,6 +10,9 @@ import { useAdminPreferencesStore } from '../../../stores/preferences.ts';
 import { useAdminSessionStore } from '../../../stores/session.ts';
 import { useFormat } from '../../../shared/composables/useFormat.ts';
 import PageHeader from '../../../shared/ui/PageHeader.vue';
+import AppSettingsCard from '../components/AppSettingsCard.vue';
+import ChangePasswordCard from '../components/ChangePasswordCard.vue';
+import FeaturedPatternsCard from '../components/FeaturedPatternsCard.vue';
 import { PROTOTYPE_ITEMS, isSimulated } from '../model.ts';
 
 const { t } = useI18n();
@@ -106,6 +109,12 @@ const isPrototype = env.apiMode === 'mock';
         </fieldset>
       </section>
     </div>
+
+    <div class="grid">
+      <ChangePasswordCard />
+      <AppSettingsCard />
+    </div>
+    <FeaturedPatternsCard />
 
     <section class="adm-card" aria-labelledby="proto-title" data-testid="prototype-status">
       <div class="adm-card__head">

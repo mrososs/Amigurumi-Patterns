@@ -1,10 +1,11 @@
 import { computed, reactive, ref, shallowRef, type Ref } from 'vue';
 import type { Anchor } from '@amigurumi/article-schema';
 import type { HighlightColor } from '@amigurumi/contracts';
-import type { useAnnotations } from './useAnnotations.ts';
+import type { ActionResult, useAnnotations } from './useAnnotations.ts';
 import type { ActiveSelection, ToolbarRect } from './useSelectionToolbar.ts';
 
 type Annotations = ReturnType<typeof useAnnotations>;
+type Failure = Extract<ActionResult, { ok: false }>;
 
 export interface NoteSheetState {
   open: boolean;
@@ -16,6 +17,8 @@ export interface NoteSheetState {
   saving: boolean;
 }
 
+export type ToolbarMode = 'new' | 'existing' | 'reattach';
+
 export interface AnnotationActionDeps {
   annotations: Annotations;
   selection: Ref<ActiveSelection | null>;
@@ -24,16 +27,21 @@ export interface AnnotationActionDeps {
   protectedPattern: Ref<boolean>;
   /** The element that contains the rendered article (to locate a tapped highlight). */
   root: Ref<HTMLElement | null>;
+  /** Id of the orphaned note or highlight the reader is re-attaching, when the reader was opened for that. */
+  reattachId: Ref<string | null>;
   notify: (
     key:
-      'highlightSaved' | 'highlightRemoved' | 'noteSaved' | 'noteDeleted' | 'saveFailed' | 'copied',
+      'highlightSaved' | 'highlightRemoved' | 'noteSaved' | 'noteDeleted' | 'copied' | 'reattached',
   ) => void;
+  /** A write failed: `queued` means it is kept and retried, otherwise the server refused it and it was rolled back. */
+  notifyFailure: (failure: Failure) => void;
   copyText: (text: string) => Promise<boolean>;
 }
 
 /**
  * Glue between the selection toolbar, the saved annotations and the note editor sheet:
- * a new selection → toolbar (`new`); a tapped highlight → toolbar (`existing`); a tapped note → editor (`edit`).
+ * a new selection → toolbar (`new`); a tapped highlight → toolbar (`existing`); a tapped note → editor (`edit`);
+ * a selection while re-attaching an orphaned note → toolbar (`reattach`).
  */
 export function useAnnotationActions(deps: AnnotationActionDeps) {
   const color = ref<HighlightColor>('yellow');
@@ -48,10 +56,16 @@ export function useAnnotationActions(deps: AnnotationActionDeps) {
     saving: false,
   });
 
-  const toolbar = computed<{ mode: 'new' | 'existing'; rect: ToolbarRect } | null>(() => {
+  const toolbar = computed<{ mode: ToolbarMode; rect: ToolbarRect } | null>(() => {
     if (noteSheet.open) return null;
-    if (deps.selection.value) return { mode: 'new', rect: deps.selection.value.rect };
-    if (tapped.value) return { mode: 'existing', rect: tapped.value.rect };
+    if (deps.selection.value) {
+      return {
+        mode: deps.reattachId.value ? 'reattach' : 'new',
+        rect: deps.selection.value.rect,
+      };
+    }
+    if (tapped.value && !deps.reattachId.value)
+      return { mode: 'existing', rect: tapped.value.rect };
     return null;
   });
 
@@ -87,12 +101,21 @@ export function useAnnotationActions(deps: AnnotationActionDeps) {
     tapped.value = null;
   }
 
+  /** Report a result: success key, or the failure (kept for retry, or refused). */
+  function report(
+    result: ActionResult,
+    okKey: Parameters<AnnotationActionDeps['notify']>[0],
+  ): void {
+    if (result.ok) deps.notify(okKey);
+    else deps.notifyFailure(result);
+  }
+
   async function highlight(): Promise<void> {
     const sel = deps.selection.value;
     if (!sel || !deps.signedIn.value) return;
     const result = await deps.annotations.saveHighlight(sel.anchor, color.value);
     deps.clearSelection();
-    deps.notify(result.ok ? 'highlightSaved' : 'saveFailed');
+    report(result, 'highlightSaved');
   }
 
   function addNote(): void {
@@ -116,6 +139,17 @@ export function useAnnotationActions(deps: AnnotationActionDeps) {
     deps.clearSelection();
   }
 
+  /** Attach the orphaned note or highlight to the text that is selected now (same id, new anchor). */
+  async function attachHere(): Promise<boolean> {
+    const sel = deps.selection.value;
+    const id = deps.reattachId.value;
+    if (!sel || !id || !deps.signedIn.value) return false;
+    const result = await deps.annotations.reattach(id, sel.anchor);
+    deps.clearSelection();
+    report(result, 'reattached');
+    return result.ok || result.queued;
+  }
+
   /** Recolour the tapped highlight, or just change the colour for the selection that is about to be saved. */
   async function changeColor(next: HighlightColor): Promise<void> {
     color.value = next;
@@ -123,7 +157,7 @@ export function useAnnotationActions(deps: AnnotationActionDeps) {
     const entry = id ? deps.annotations.find(id) : undefined;
     if (entry?.kind === 'highlight') {
       const result = await deps.annotations.saveHighlight(entry.anchor, next, entry.id);
-      if (!result.ok) deps.notify('saveFailed');
+      if (!result.ok) deps.notifyFailure(result);
     }
   }
 
@@ -131,8 +165,7 @@ export function useAnnotationActions(deps: AnnotationActionDeps) {
     const id = tapped.value?.id;
     if (!id) return;
     tapped.value = null;
-    const result = await deps.annotations.removeHighlight(id);
-    deps.notify(result.ok ? 'highlightRemoved' : 'saveFailed');
+    report(await deps.annotations.removeHighlight(id), 'highlightRemoved');
   }
 
   /** A highlight or note drawn in the article was tapped. */
@@ -169,23 +202,16 @@ export function useAnnotationActions(deps: AnnotationActionDeps) {
       color: value.color,
     });
     noteSheet.saving = false;
-    if (result.ok) {
-      noteSheet.open = false;
-      deps.notify('noteSaved');
-    } else {
-      deps.notify('saveFailed');
-    }
+    // A queued write is kept and retried: the editor can close. A refused one keeps the editor open.
+    if (result.ok || result.queued) noteSheet.open = false;
+    report(result, 'noteSaved');
   }
 
   async function deleteNote(): Promise<void> {
     if (!noteSheet.id) return;
     const result = await deps.annotations.removeNote(noteSheet.id);
-    if (result.ok) {
-      noteSheet.open = false;
-      deps.notify('noteDeleted');
-    } else {
-      deps.notify('saveFailed');
-    }
+    if (result.ok || result.queued) noteSheet.open = false;
+    report(result, 'noteDeleted');
   }
 
   return {
@@ -196,6 +222,7 @@ export function useAnnotationActions(deps: AnnotationActionDeps) {
     highlight,
     addNote,
     copy,
+    attachHere,
     changeColor,
     removeTapped,
     onAnnotationClick,

@@ -9,18 +9,26 @@ export const MEDIA_PAGE_SIZE = 24;
 export interface MediaFilters {
   search: string;
   license: '' | LicenseStatus;
+  /** Only photos no pattern or category uses (clean-up candidates). */
+  unused: boolean;
   page: number;
   view: 'grid' | 'list';
 }
 
 /** Library state: server-side search, licence filter and pagination, plus the selected photo. */
 export function useMediaList() {
-  const filters = reactive<MediaFilters>({ search: '', license: '', page: 1, view: 'grid' });
+  const filters = reactive<MediaFilters>({
+    search: '',
+    license: '',
+    unused: false,
+    page: 1,
+    view: 'grid',
+  });
   const search = useDebounced(toRef(filters, 'search'), 300);
   const selectedId = ref<string | null>(null);
 
   watch(
-    () => [search.value, filters.license],
+    () => [search.value, filters.license, filters.unused],
     () => {
       filters.page = 1;
     },
@@ -34,6 +42,7 @@ export function useMediaList() {
         pageSize: MEDIA_PAGE_SIZE,
         ...(search.value.trim() ? { search: search.value.trim() } : {}),
         ...(filters.license ? { license: filters.license } : {}),
+        ...(filters.unused ? { unused: 'true' as const } : {}),
       },
     })),
     { placeholderData: keepPreviousData },
@@ -41,7 +50,9 @@ export function useMediaList() {
 
   const items = computed<MediaAsset[]>(() => list.data.value?.items ?? []);
   const selected = computed(() => items.value.find((a) => a.id === selectedId.value) ?? null);
-  const hasFilters = computed(() => search.value.trim() !== '' || filters.license !== '');
+  const hasFilters = computed(
+    () => search.value.trim() !== '' || filters.license !== '' || filters.unused,
+  );
 
   function select(id: string | null) {
     selectedId.value = id;
@@ -50,6 +61,7 @@ export function useMediaList() {
   function clearFilters() {
     filters.search = '';
     filters.license = '';
+    filters.unused = false;
     filters.page = 1;
   }
 

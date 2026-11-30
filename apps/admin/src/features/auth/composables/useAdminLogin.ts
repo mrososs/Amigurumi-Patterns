@@ -13,6 +13,16 @@ export function safeRedirect(value: unknown, fallback = '/overview'): string {
   return value;
 }
 
+/**
+ * Seconds to wait before the next attempt, when the API client reports a `Retry-After` value on the error
+ * (`retryAfterSeconds`). Returns null when it does not.
+ */
+export function retryAfterSeconds(error: unknown): number | null {
+  if (typeof error !== 'object' || error === null) return null;
+  const value = (error as { retryAfterSeconds?: unknown }).retryAfterSeconds;
+  return typeof value === 'number' && Number.isFinite(value) && value > 0 ? Math.ceil(value) : null;
+}
+
 export type LoginField = 'email' | 'password';
 
 export function useAdminLogin() {
@@ -43,12 +53,23 @@ export function useAdminLogin() {
     return false;
   }
 
+  /**
+   * Distinguishes wrong credentials (401), too many attempts (429, with the wait when the client reports it),
+   * a refused origin / CSRF check (403), no connection, and server trouble (5xx).
+   */
   function messageFor(error: unknown): string {
     if (!isApiClientError(error)) return t('adminMisc.login.failed');
-    if (error.code === 'unauthenticated' || error.status === 401)
-      return t('adminMisc.login.invalidCredentials');
-    if (error.code === 'rate_limited') return t('adminMisc.login.locked');
     if (error.code === 'network') return t('adminMisc.login.network');
+    if (error.status === 401) return t('adminMisc.login.invalidCredentials');
+    if (error.status === 429 || error.code === 'rate_limited') {
+      const wait = retryAfterSeconds(error);
+      if (wait === null) return t('adminMisc.login.locked');
+      return wait >= 90
+        ? t('adminMisc.login.lockedFor', { minutes: Math.ceil(wait / 60) })
+        : t('adminMisc.login.lockedForSeconds', { seconds: wait });
+    }
+    if (error.status === 403 || error.code === 'forbidden') return t('adminMisc.login.forbidden');
+    if (error.status >= 500) return t('adminMisc.login.serverError');
     return t('adminMisc.login.failed');
   }
 

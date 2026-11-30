@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import { ref } from 'vue';
 import { IonContent, IonPage } from '@ionic/vue';
-import { useRouter } from 'vue-router';
 import {
   Bell,
   CalendarClock,
@@ -11,14 +10,15 @@ import {
   Mail,
   Settings,
   StickyNote,
-  UserRound,
 } from '@lucide/vue';
-import { AgButton, AgSkeleton } from '@amigurumi/ui';
+import { AgSkeleton } from '@amigurumi/ui';
 import ErrorState from '../../../shared/components/ErrorState.vue';
-import EmptyState from '../../../shared/components/EmptyState.vue';
 import ListGroup from '../../../shared/components/ListGroup.vue';
 import ListRow from '../../../shared/components/ListRow.vue';
+import OfflineBanner from '../../../shared/components/OfflineBanner.vue';
 import PullRefresher from '../../../shared/components/PullRefresher.vue';
+import SignInPrompt from '../../../shared/components/SignInPrompt.vue';
+import VerifyEmailBanner from '../../../shared/components/VerifyEmailBanner.vue';
 import { useLocale } from '../../../shared/components/useLocale.ts';
 import { useToast } from '../../../shared/components/useToast.ts';
 import { usePreferencesStore } from '../../../stores/preferences.ts';
@@ -26,14 +26,15 @@ import LanguageSheet from '../components/LanguageSheet.vue';
 import ProfileHeader from '../components/ProfileHeader.vue';
 import StatsCard from '../components/StatsCard.vue';
 import { useAccountActions } from '../composables/useAccountActions.ts';
+import { useAvatar } from '../composables/useAvatar.ts';
 import { useProfile } from '../composables/useProfile.ts';
 
 const { t } = useLocale();
-const router = useRouter();
 const toast = useToast();
 const preferences = usePreferencesStore();
 const { me, user, stats, refresh } = useProfile();
 const { signOut } = useAccountActions();
+const avatar = useAvatar();
 
 const languageOpen = ref(false);
 
@@ -47,9 +48,11 @@ function placeholder(): void {
     <ion-content>
       <PullRefresher :refresh="refresh" />
       <h1 class="mb-profile__title">{{ t('profile.title') }}</h1>
+      <OfflineBanner />
 
       <template v-if="user">
-        <ProfileHeader :user="user" />
+        <ProfileHeader :user="user" :avatar-url="avatar.url.value" />
+        <VerifyEmailBanner />
         <StatsCard v-bind="stats" />
 
         <div class="mb-profile__groups">
@@ -99,13 +102,13 @@ function placeholder(): void {
           </ListGroup>
         </div>
         <ErrorState
-          v-if="me.isError.value && !me.isPending.value"
+          v-if="me.isError.value && !me.isLoading.value"
           :error="me.error.value"
           @retry="refresh"
         />
       </template>
       <div
-        v-else-if="me.isPending.value"
+        v-else-if="me.isLoading.value"
         class="mb-profile__skeleton"
         role="status"
         :aria-label="t('state.loading')"
@@ -113,14 +116,8 @@ function placeholder(): void {
         <AgSkeleton width="68px" height="68px" radius="34px" />
         <AgSkeleton width="50%" height="20px" />
       </div>
-      <EmptyState
-        v-else
-        :title="t('profile.guest.title')"
-        :body="t('profile.guest.body')"
-        :icon="UserRound"
-      >
-        <AgButton @click="router.push('/auth/login')">{{ t('profile.guest.signIn') }}</AgButton>
-      </EmptyState>
+      <ErrorState v-else-if="me.isError.value" :error="me.error.value" @retry="refresh" />
+      <SignInPrompt v-else />
 
       <LanguageSheet
         :open="languageOpen"

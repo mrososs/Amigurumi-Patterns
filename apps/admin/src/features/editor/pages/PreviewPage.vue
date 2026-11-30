@@ -16,6 +16,7 @@ import SegmentedControl from '../components/SegmentedControl.vue';
 import { usePreviewSettings } from '../composables/usePreviewSettings.ts';
 import { useTaxonomy } from '../composables/useTaxonomy.ts';
 import { DEFAULT_DEVICE, DEVICES } from '../model/previewTheme.ts';
+import { withAdminUrls } from '../model/mediaMap.ts';
 import { readerViewFromPattern } from '../model/readerView.ts';
 import { useAdminPreferencesStore } from '../../../stores/preferences.ts';
 import { useAdminSessionStore } from '../../../stores/session.ts';
@@ -63,9 +64,14 @@ const article = computed<ArticleDocument | null>(() => {
 
 const patternLocale = computed(() => pattern.value?.locale ?? preferences.locale);
 const preview = usePreviewSettings(patternLocale);
-const view = computed(() =>
-  pattern.value ? readerViewFromPattern(pattern.value, categoryName.value) : null,
-);
+/** Media URLs are API URLs: draft media is readable through the admin origin only (`adminMediaUrl`). */
+const media = computed(() => withAdminUrls(pattern.value?.media ?? {}));
+const view = computed(() => {
+  if (!pattern.value) return null;
+  const base = readerViewFromPattern(pattern.value, categoryName.value);
+  const cover = base.cover ? (withAdminUrls({ cover: base.cover }).cover ?? null) : null;
+  return { ...base, cover };
+});
 
 // ── device frame, scaled to fit the window height ─────────────────────
 const deviceId = ref(DEFAULT_DEVICE.id);
@@ -169,7 +175,7 @@ const deviceOptions = DEVICES.map((d) => ({ value: d.id, label: `${d.width}×${d
                 v-else-if="view"
                 :article="article"
                 :view="view"
-                :media="pattern.media"
+                :media="media"
                 :settings="preview.settings.value"
                 id-prefix="preview-"
               />

@@ -22,6 +22,11 @@ export const routes: RouteRecordRaw[] = [
     component: () => import('../features/auth/pages/ForgotPasswordPage.vue'),
   }, // 07
   { path: '/auth/reset', component: () => import('../features/auth/pages/ResetPasswordPage.vue') }, // 08
+  // Public: opened from the emailed link, with or without a session.
+  {
+    path: '/auth/verify-email',
+    component: () => import('../features/auth/pages/VerifyEmailPage.vue'),
+  },
   {
     path: '/tabs/',
     component: () => import('../shared/layout/TabsPage.vue'),

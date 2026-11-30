@@ -3,6 +3,7 @@ defineProps<{
   label: string;
   modelValue: T;
   options: readonly { value: T; label: string; dir?: 'ltr' | 'rtl' }[];
+  disabled?: boolean;
 }>();
 defineEmits<{ 'update:modelValue': [value: T] }>();
 </script>
@@ -15,6 +16,7 @@ defineEmits<{ 'update:modelValue': [value: T] }>();
       class="ed-seg__btn"
       :class="{ 'is-on': option.value === modelValue }"
       type="button"
+      :disabled="disabled"
       :aria-pressed="option.value === modelValue"
       :dir="option.dir"
       @click="$emit('update:modelValue', option.value)"

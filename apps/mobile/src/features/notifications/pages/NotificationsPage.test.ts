@@ -2,13 +2,28 @@ import { describe, expect, it, vi } from 'vitest';
 import { defineComponent, h } from 'vue';
 import type { Transport } from '@amigurumi/api-client';
 import type { Notification } from '@amigurumi/contracts';
-import { errorBody, mountWithApp, reply, settle } from '../../../shared/components/testing.ts';
+import {
+  errorBody,
+  mountWithApp as mountPlain,
+  reply,
+  settle,
+  signInTestUser,
+  type MountOptions,
+} from '../../../shared/components/testing.ts';
 import NotificationsPage from './NotificationsPage.vue';
 import { groupNotifications } from '../composables/useNotifications.ts';
 
 vi.mock('@ionic/vue', async (original) =>
   (await import('../../../shared/components/testing.ts')).withIonicMocks(await original()),
 );
+
+/** The inbox needs an account: mount, then sign the test reader in. */
+async function mountWithApp(component: Parameters<typeof mountPlain>[0], options: MountOptions) {
+  const mounted = await mountPlain(component, options);
+  signInTestUser(mounted.harness);
+  await settle();
+  return mounted;
+}
 
 const Blank = defineComponent({ render: () => h('div') });
 const routes = [{ path: '/:rest(.*)*', component: Blank }];

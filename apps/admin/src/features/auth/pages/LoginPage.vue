@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { ref } from 'vue';
+import { computed, ref } from 'vue';
+import { useRoute } from 'vue-router';
 import { useI18n } from 'vue-i18n';
 import { Eye, EyeOff, KeyRound, Mail } from '@lucide/vue';
 import { AgButton, PhotoImage, assets } from '@amigurumi/ui';
@@ -13,6 +14,9 @@ import MockCredentialsHint from '../components/MockCredentialsHint.vue';
 const { t, locale } = useI18n();
 const preferences = useAdminPreferencesStore();
 const login = useAdminLogin();
+const route = useRoute();
+/** Set by the 401 handler when the cookie session ran out while the dashboard was open. */
+const expired = computed(() => route.query.expired === '1');
 
 const reveal = ref(false);
 const isPrototype = env.apiMode === 'mock';
@@ -70,6 +74,14 @@ function alt(entry: { alt: { ar: string; en: string } }): string {
           <p class="login__sub">{{ t('adminMisc.login.subtitle') }}</p>
         </div>
 
+        <p
+          v-if="expired && !login.formError.value"
+          class="login__notice"
+          role="status"
+          data-testid="session-expired"
+        >
+          {{ t('adminMisc.login.expired') }}
+        </p>
         <p v-if="login.formError.value" class="login__alert" role="alert">
           {{ login.formError.value }}
         </p>
@@ -254,6 +266,15 @@ function alt(entry: { alt: { ar: string; en: string } }): string {
   border-radius: var(--ag-radius-md);
   background: color-mix(in srgb, var(--ag-error) 12%, var(--ag-surf));
   color: var(--ag-error);
+  font-size: 13.5px;
+  font-weight: 600;
+}
+.login__notice {
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: var(--ag-radius-md);
+  background: var(--ag-apr);
+  color: var(--ag-apr-t);
   font-size: 13.5px;
   font-weight: 600;
 }

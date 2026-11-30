@@ -6,6 +6,7 @@ import { useBack } from '../../../shared/components/useBack.ts';
 import { useLocale } from '../../../shared/components/useLocale.ts';
 import { useToast } from '../../../shared/components/useToast.ts';
 import { useSessionStore } from '../../../stores/session.ts';
+import { useSubmitGuard } from '../../../shared/components/useSubmitGuard.ts';
 
 /** Edit-profile form: display name and preferred content language, validated with the contract schema. */
 export function useEditProfile() {
@@ -28,14 +29,15 @@ export function useEditProfile() {
 
   const nameError = ref('');
   const formError = ref('');
-  const saving = computed(() => mutation.isPending.value);
+  const guard = useSubmitGuard();
+  const saving = guard.running;
   const dirty = computed(
     () =>
       displayName.value.trim() !== (session.user?.displayName ?? '') ||
       contentLocale.value !== (session.user?.locale ?? contentLocale.value),
   );
 
-  async function save(): Promise<void> {
+  async function perform(): Promise<void> {
     nameError.value = '';
     formError.value = '';
     const candidate = { displayName: displayName.value.trim(), locale: contentLocale.value };
@@ -58,6 +60,11 @@ export function useEditProfile() {
         formError.value = isApiClientError(error) ? error.messageKey : 'errors.unknown';
       }
     }
+  }
+
+  /** Ignored while a previous save is still running (no duplicate requests). */
+  function save(): Promise<unknown> {
+    return guard.run(perform);
   }
 
   return { displayName, contentLocale, nameError, formError, saving, dirty, save };

@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { flushPromises } from '@vue/test-utils';
 import type { AdminRole } from '@amigurumi/contracts';
-import { createHarness, ok, settle, type Handlers } from '../../shared/testing/harness.ts';
+import { createHarness, failure, ok, settle, type Handlers } from '../../shared/testing/harness.ts';
 import OverviewPage from './pages/OverviewPage.vue';
 
 const page = (total: number) => ({ items: [], page: 1, pageSize: 1, total, hasMore: false });
@@ -118,5 +118,78 @@ describe('OverviewPage', () => {
     const cards = wrapper.findAll('.stat').map((c) => c.text());
     expect(cards.some((c) => c.includes('Published') && c.includes('28'))).toBe(true);
     expect(cards.some((c) => c.includes('Registered readers') && c.includes('26'))).toBe(true);
+  });
+});
+
+describe('OverviewPage: featured patterns and honest states', () => {
+  async function mountWith(extra: Handlers, role: AdminRole = 'owner') {
+    const h = createHarness({ role, handlers: { ...handlers(false), ...extra } });
+    const wrapper = h.mountPage(OverviewPage);
+    await flushPromises();
+    await settle();
+    return { h, wrapper };
+  }
+
+  it('lists the patterns featured on Home, in order', async () => {
+    const base = handlers(false).adminListPatterns;
+    const { wrapper } = await mountWith({
+      // The featured card resolves titles from the 100 published patterns, which here is the same sample row.
+      adminListPatterns: (request) =>
+        base ? base({ ...request, query: { ...request.query, pageSize: 4 } }) : ok({}),
+      adminGetSettings: () =>
+        ok({
+          featuredPatternIds: ['0198f0a0-0000-7000-8000-000000000001'],
+          minSupportedAppVersion: '1.0.0',
+          voiceReaderEnabled: true,
+          updatedAt: null,
+        }),
+    });
+    const list = wrapper.find('[data-testid="overview-featured"]');
+    expect(list.exists()).toBe(true);
+    expect(list.text()).toContain('Ellie the Elephant');
+  });
+
+  it('explains the fallback when nothing is featured', async () => {
+    const { wrapper } = await mountWith({
+      adminGetSettings: () =>
+        ok({
+          featuredPatternIds: [],
+          minSupportedAppVersion: '1.0.0',
+          voiceReaderEnabled: true,
+          updatedAt: null,
+        }),
+    });
+    expect(wrapper.text()).toContain('Nothing is featured: Home shows the most popular patterns.');
+  });
+
+  it('shows real zeros and no sample badge when the API reports no activity', async () => {
+    const { wrapper } = await mountWith({
+      adminAnalyticsOverview: () =>
+        ok({
+          range: '30d',
+          isSampleData: false,
+          totals: {
+            activeUsers: 0,
+            newUsers: 0,
+            patternOpens: 0,
+            completions: 0,
+            averageCompletionRate: 0,
+          },
+          daily: [],
+          topPatterns: [],
+          languageSplit: { ar: 0, en: 0 },
+        }),
+    });
+    expect(wrapper.find('.sample-badge').exists()).toBe(false);
+    const opens = wrapper.findAll('.stat').find((c) => c.text().includes('Pattern opens'));
+    expect(opens?.text()).toContain('0');
+  });
+
+  it('offers a retry when the headline numbers cannot be loaded', async () => {
+    const { wrapper } = await mountWith({
+      adminListPatterns: () => failure('unavailable', 503),
+      adminListUsers: () => failure('unavailable', 503),
+    });
+    expect(wrapper.text()).toContain('Try again');
   });
 });

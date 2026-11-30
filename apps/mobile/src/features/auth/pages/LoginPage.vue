@@ -1,15 +1,19 @@
 <script setup lang="ts">
 import { KeyRound, Mail } from '@lucide/vue';
-import { useRouter } from 'vue-router';
+import { computed } from 'vue';
+import { useRoute, useRouter } from 'vue-router';
 import { AgButton } from '@amigurumi/ui';
 import AuthLayout from '../components/AuthLayout.vue';
 import TextField from '../../../shared/components/TextField.vue';
 import { useLocale } from '../../../shared/components/useLocale.ts';
 import { usePreferencesStore } from '../../../stores/preferences.ts';
+import { SESSION_EXPIRED_REASON } from '../composables/sessionLost.ts';
 import { useLoginForm } from '../composables/useLoginForm.ts';
 
 const { t } = useLocale();
 const router = useRouter();
+const route = useRoute();
+const sessionExpired = computed(() => route.query.reason === SESSION_EXPIRED_REASON);
 const preferences = usePreferencesStore();
 const { email, password, errors, formError, submitting, submit } = useLoginForm();
 
@@ -26,6 +30,9 @@ async function browseAsGuest(): Promise<void> {
 
 <template>
   <AuthLayout :title="t('auth.login.title')" :subtitle="t('auth.login.subtitle')">
+    <p v-if="sessionExpired" class="mb-form-notice" role="status" data-testid="session-expired">
+      {{ t('auth.login.sessionExpired') }}
+    </p>
     <form class="mb-auth__body" novalidate @submit.prevent="submit">
       <p v-if="formError" class="mb-form-alert" role="alert">{{ t(formError) }}</p>
       <TextField

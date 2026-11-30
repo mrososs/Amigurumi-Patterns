@@ -8,6 +8,7 @@ import CategoryBubble from '../../../shared/components/CategoryBubble.vue';
 import EmptyState from '../../../shared/components/EmptyState.vue';
 import ErrorState from '../../../shared/components/ErrorState.vue';
 import OfflineBanner from '../../../shared/components/OfflineBanner.vue';
+import VerifyEmailBanner from '../../../shared/components/VerifyEmailBanner.vue';
 import PullRefresher from '../../../shared/components/PullRefresher.vue';
 import { useAdPlacements } from '../../../shared/components/useAdPlacements.ts';
 import { useLocale } from '../../../shared/components/useLocale.ts';
@@ -36,6 +37,7 @@ const homeAd = computed(() => forSlot('home-between-sections'));
         <span>{{ t('home.searchPlaceholder') }}</span>
       </router-link>
       <OfflineBanner />
+      <VerifyEmailBanner />
 
       <HomeSkeleton v-if="feed.isPending.value" />
       <ErrorState v-else-if="feed.isError.value" :error="feed.error.value" @retry="refresh" />

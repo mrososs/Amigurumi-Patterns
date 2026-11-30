@@ -24,11 +24,14 @@ export const catalogueHandlers: HandlerGroup<
   | 'listCategories'
   | 'listTags'
 > = {
-  getConfig: () =>
+  getConfig: ({ db }) =>
     ok({
-      minSupportedAppVersion: '0.1.0',
+      minSupportedAppVersion: db.settings.minSupportedAppVersion,
       apiVersion: 1,
-      features: { ads: true, voiceReader: true },
+      features: {
+        ads: [...db.adPlacements.values()].some((p) => p.enabled),
+        voiceReader: db.settings.voiceReaderEnabled,
+      },
     }),
 
   getAdConfig: ({ db }) =>
@@ -43,8 +46,13 @@ export const catalogueHandlers: HandlerGroup<
     const published = [...db.patterns.values()]
       .filter((p) => isPublished(p) && (!locale || p.locale === locale))
       .sort(byPublished);
-    const featured = published.filter((p) => p.coverMediaId !== null).slice(0, 3);
     const popular = [...published].sort((a, b) => b.views - a.views).slice(0, 8);
+    // Editors choose the featured patterns (order kept). Nothing usable chosen: fall back to the most popular.
+    const chosen = db.settings.featuredPatternIds.flatMap((id) => {
+      const p = published.find((candidate) => candidate.id === id);
+      return p ? [p] : [];
+    });
+    const featured = chosen.length > 0 ? chosen : popular.slice(0, 3);
     return ok({
       featured: featured.map((p) => toSummary(db, p)),
       newest: published.slice(0, 8).map((p) => toSummary(db, p)),
@@ -90,11 +98,16 @@ export const catalogueHandlers: HandlerGroup<
     return ok({ ...page, items: page.items.map((p) => toSummary(db, p)) });
   },
 
-  getPattern: ({ db, input }) => {
+  getPattern: ({ db, input, session }) => {
     const pattern = db.patterns.get(input.params.id);
     // Drafts, scheduled and archived patterns are invisible to public routes.
     if (!pattern || !isPublished(pattern)) return notFound('Pattern');
-    const detail = toDetail(db, pattern);
+    // `favorited` only exists for a signed-in reader; anonymous callers get the field omitted.
+    const favorited =
+      session?.kind === 'user'
+        ? db.favorites.some((f) => f.userId === session.userId && f.patternId === pattern.id)
+        : undefined;
+    const detail = toDetail(db, pattern, favorited);
     return detail ? ok(detail) : fail('internal_error', 'Pattern has no category');
   },
 

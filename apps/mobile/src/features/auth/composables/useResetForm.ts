@@ -4,7 +4,8 @@ import { isApiClientError, useApiMutation } from '@amigurumi/api-client';
 import { ResetPasswordRequestSchema } from '@amigurumi/contracts';
 import { useLocale } from '../../../shared/components/useLocale.ts';
 import { useToast } from '../../../shared/components/useToast.ts';
-import { validateForm, type FieldErrors } from './formErrors.ts';
+import { useSubmitGuard } from '../../../shared/components/useSubmitGuard.ts';
+import { serverFieldErrors, validateForm, type FieldErrors } from './formErrors.ts';
 import { passwordStrength } from './passwordStrength.ts';
 
 type ResetField = 'password' | 'confirm';
@@ -27,11 +28,12 @@ export function useResetForm() {
   const confirm = ref('');
   const errors = ref<FieldErrors<ResetField>>({});
   const formError = ref('');
-  const submitting = computed(() => mutation.isPending.value);
+  const guard = useSubmitGuard();
+  const submitting = guard.running;
   const strength = computed(() => passwordStrength(password.value));
   const matches = computed(() => confirm.value.length > 0 && confirm.value === password.value);
 
-  async function submit(): Promise<void> {
+  async function perform(): Promise<void> {
     formError.value = '';
     const result = validateForm(
       ResetPasswordRequestSchema,
@@ -49,11 +51,18 @@ export function useResetForm() {
       await router.replace('/auth/login');
     } catch (error) {
       if (isApiClientError(error) && (error.code === 'validation_failed' || error.status === 400)) {
-        formError.value = 'auth.errors.invalidToken';
+        const fields = serverFieldErrors(error, ['password'] as const);
+        if (fields.password) errors.value = { ...errors.value, password: fields.password };
+        else formError.value = 'auth.errors.invalidToken';
       } else {
         formError.value = isApiClientError(error) ? error.messageKey : 'errors.unknown';
       }
     }
+  }
+
+  /** Ignored while a previous submit is still running (no duplicate requests). */
+  function submit(): Promise<unknown> {
+    return guard.run(perform);
   }
 
   return { token, password, confirm, errors, formError, submitting, strength, matches, submit };

@@ -57,7 +57,7 @@ describe('stitch mark', () => {
     expect(text('R2: inc in every stitch (12)')).toEqual(['R2', 'inc', '(12)']);
     expect(text('(sc, inc) *6 (18)')).toEqual(['sc', 'inc', '*6', '(18)']);
     expect(text('sl st, ch 3, dec')).toEqual(['sl st', 'ch', 'dec']);
-    expect(text('الصف ٣: ( حشو ، تزايد ) *6 (١٨)')).toEqual(['*6', '(١٨)']);
+    expect(text('الصف ٣: ( حشو ، تزايد ) *6 (١٨)')).toEqual(['حشو', 'تزايد', '*6', '(١٨)']);
     // not inside ordinary words
     expect(text('crochet increase decorate scarf')).toEqual([]);
   });

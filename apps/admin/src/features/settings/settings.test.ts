@@ -15,8 +15,8 @@ describe('prototype status model', () => {
     expect(PROTOTYPE_ITEMS.every((item) => isSimulated(item, 'mock'))).toBe(true);
   });
 
-  it('keeps analytics, ads and push simulated even against a real API', () => {
-    expect(isSimulated('analytics', 'local')).toBe(true);
+  it('keeps ads and push simulated even against a real API, but not analytics', () => {
+    expect(isSimulated('analytics', 'local')).toBe(false);
     expect(isSimulated('ads', 'staging')).toBe(true);
     expect(isSimulated('push', 'local')).toBe(true);
     expect(isSimulated('data', 'local')).toBe(false);
@@ -38,7 +38,7 @@ describe('SettingsPage', () => {
     const panel = wrapper.find('[data-testid="prototype-status"]');
     expect(panel.text()).toContain('Prototype');
     expect(panel.findAll('li')).toHaveLength(PROTOTYPE_ITEMS.length);
-    expect(panel.text()).toContain('Analytics figures are sample data');
+    expect(panel.text()).toContain('Analytics figures are fixtures in prototype mode');
     expect(panel.text()).toContain('No ad provider is connected');
   });
 

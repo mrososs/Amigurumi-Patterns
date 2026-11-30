@@ -1,8 +1,16 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { ApiClientError } from '@amigurumi/api-client';
 import { flushPromises } from '@vue/test-utils';
-import { adminFixture, createHarness, failure, ok, settle } from '../../shared/testing/harness.ts';
+import {
+  adminFixture,
+  createHarness,
+  failure,
+  ok,
+  settle,
+  storageDump,
+} from '../../shared/testing/harness.ts';
 import { useAdminSessionStore } from '../../stores/session.ts';
-import { safeRedirect } from './composables/useAdminLogin.ts';
+import { retryAfterSeconds, safeRedirect } from './composables/useAdminLogin.ts';
 import LoginPage from './pages/LoginPage.vue';
 
 const session = {
@@ -78,7 +86,11 @@ describe('LoginPage', () => {
       failure('rate_limited', 429),
       'Too many attempts. Wait a few minutes and try again.',
     ],
-    ['server problem', failure('internal_error', 500), 'Could not sign in. Please try again.'],
+    [
+      'server problem',
+      failure('internal_error', 500),
+      'The server had a problem. Try again in a moment.',
+    ],
   ])('shows a translated message for %s and stays signed out', async (_name, response, message) => {
     const h = createHarness({ handlers: { adminLogin: () => response } });
     const wrapper = h.mountPage(LoginPage);
@@ -114,5 +126,64 @@ describe('LoginPage', () => {
     const h = createHarness({ locale: 'ar' });
     const wrapper = h.mountPage(LoginPage);
     expect(wrapper.find('h1').text()).toBe('دخول الناشرة');
+  });
+});
+
+describe('LoginPage: distinct errors and no stored credentials', () => {
+  afterEach(() => {
+    document.body.innerHTML = '';
+    localStorage.clear();
+    sessionStorage.clear();
+  });
+
+  async function attempt(handler: () => ReturnType<typeof failure>) {
+    const h = createHarness({ handlers: { adminLogin: handler } });
+    const wrapper = h.mountPage(LoginPage);
+    await fillAndSubmit(wrapper, 'owner@example.test', 'Super-Secret-Pass-9');
+    return wrapper.find('.login__alert').text();
+  }
+
+  it('tells a refused origin / CSRF check (403) apart from wrong credentials', async () => {
+    expect(await attempt(() => failure('forbidden', 403))).toContain('refused this sign-in');
+    expect(await attempt(() => failure('unauthenticated', 401))).toBe(
+      'The email or password is not correct.',
+    );
+  });
+
+  it('reports server trouble (5xx and unavailable) as a server problem', async () => {
+    expect(await attempt(() => failure('internal_error', 500))).toBe(
+      'The server had a problem. Try again in a moment.',
+    );
+    expect(await attempt(() => failure('unavailable', 503))).toBe(
+      'The server had a problem. Try again in a moment.',
+    );
+  });
+
+  it('reports a lost connection', async () => {
+    const message = await attempt(() => {
+      throw new ApiClientError({ code: 'network', status: 0 });
+    });
+    expect(message).toBe('Could not reach the server. Check your connection.');
+  });
+
+  it('reads the wait from a Retry-After value when the client reports one', () => {
+    expect(retryAfterSeconds({ retryAfterSeconds: 120 })).toBe(120);
+    expect(retryAfterSeconds({ retryAfterSeconds: 7.2 })).toBe(8);
+    expect(retryAfterSeconds({ retryAfterSeconds: 0 })).toBeNull();
+    expect(retryAfterSeconds(new Error('x'))).toBeNull();
+    expect(retryAfterSeconds(null)).toBeNull();
+  });
+
+  it('keeps no credentials or session in browser storage after a successful sign-in', async () => {
+    const h = createHarness({
+      handlers: { adminLogin: () => ok({ admin: adminFixture('owner'), session }) },
+    });
+    const wrapper = h.mountPage(LoginPage);
+    await fillAndSubmit(wrapper, 'owner@example.test', 'Super-Secret-Pass-9');
+    expect(useAdminSessionStore().isSignedIn).toBe(true);
+    const everything = storageDump();
+    expect(everything).not.toContain('Super-Secret-Pass-9');
+    expect(everything).not.toContain('owner@example.test');
+    expect(everything).not.toContain(session.id);
   });
 });

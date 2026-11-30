@@ -15,13 +15,14 @@ import { useI18n } from 'vue-i18n';
 import { ICON_STROKE, iconSizes } from '@amigurumi/design-tokens';
 import { AgBadge, AgButton, AgSkeleton, StatePanel } from '@amigurumi/ui';
 import { useSessionStore } from '../../../stores/session.ts';
-import { useAnnotations } from '../composables/useAnnotations.ts';
+import { useAnnotations, type ActionResult } from '../composables/useAnnotations.ts';
 import { useLocaleFormat } from '../composables/useLocaleFormat.ts';
 import { usePatternArticle } from '../composables/usePatternArticle.ts';
 import { useToast } from '../composables/useToast.ts';
 import { matchesAnnotation, type AnnotationEntry } from '../lib/annotations.ts';
 import { readerLocation } from '../lib/deepLink.ts';
 import { friendlyDate } from '../lib/dates.ts';
+import { writeErrorKey } from '../lib/writeErrors.ts';
 import IconButton from '../components/IconButton.vue';
 import NoteCard from '../components/NoteCard.vue';
 import NoteEditorSheet from '../components/NoteEditorSheet.vue';
@@ -37,7 +38,11 @@ const toast = useToast();
 
 const patternId = ref(String(route.params.id ?? ''));
 const signedIn = computed(() => session.isSignedIn);
-const { pattern, article, state } = usePatternArticle(patternId);
+const { pattern, article, state, query } = usePatternArticle(patternId);
+/** The pattern was unpublished or removed (404) or its article is unreadable: notes are listed, but cannot be placed. */
+const pageUnavailable = computed(
+  () => state.value === 'not-found' || state.value === 'unavailable',
+);
 const annotations = useAnnotations(patternId, article, signedIn);
 
 const search = ref('');
@@ -56,6 +61,11 @@ const when = (entry: AnnotationEntry) =>
 function goBack(): void {
   if (ionRouter.canGoBack()) ionRouter.back();
   else ionRouter.navigate(`/pattern/${patternId.value}`, 'back', 'replace');
+}
+
+/** Orphaned note: open the reader in "re-attach" mode, where the reader selects the new text. */
+function reattach(entry: AnnotationEntry): void {
+  void router.push({ path: `/pattern/${patternId.value}`, query: { reattach: entry.id } });
 }
 
 /** Opens the reader at the original place: `/pattern/:id?block=..&start=..&end=..&annotation=..`. */
@@ -80,11 +90,15 @@ async function saveEdit(value: { body: string; color: AnnotationEntry['color'] }
     color: value.color,
   });
   saving.value = false;
-  if (result.ok) editing.value = null;
-  toast.show(
-    t(result.ok ? 'reader.toast.noteSaved' : 'reader.toast.saveFailed'),
-    result.ok ? 'info' : 'error',
-  );
+  if (result.ok || result.queued) editing.value = null;
+  report(result, 'reader.toast.noteSaved');
+}
+
+/** Success, "kept and will retry" (network), or the translated reason the server refused. */
+function report(result: ActionResult, okKey: string): void {
+  if (result.ok) toast.show(t(okKey));
+  else if (result.queued) toast.show(t('reader.sync.willRetry'));
+  else toast.show(t(writeErrorKey(result.error)), 'error');
 }
 
 async function confirmDelete(entry: AnnotationEntry): Promise<void> {
@@ -92,9 +106,10 @@ async function confirmDelete(entry: AnnotationEntry): Promise<void> {
     entry.kind === 'note'
       ? await annotations.removeNote(entry.id)
       : await annotations.removeHighlight(entry.id);
-  const okKey =
-    entry.kind === 'note' ? 'reader.toast.noteDeleted' : 'reader.toast.highlightRemoved';
-  toast.show(t(result.ok ? okKey : 'reader.toast.saveFailed'), result.ok ? 'info' : 'error');
+  report(
+    result,
+    entry.kind === 'note' ? 'reader.toast.noteDeleted' : 'reader.toast.highlightRemoved',
+  );
 }
 
 const alertButtons = computed(() => [
@@ -142,12 +157,19 @@ const alertButtons = computed(() => [
         </div>
 
         <StatePanel
-          v-else-if="state !== 'ready' || annotations.isError.value"
+          v-else-if="state === 'error' || annotations.isError.value"
           :title="t('state.errorTitle')"
           :body="t('reader.notes.loadError')"
-        />
+        >
+          <AgButton @click="query.refetch()">{{ t('reader.notes.retry') }}</AgButton>
+        </StatePanel>
 
         <template v-else>
+          <aside v-if="pageUnavailable" class="ag-pn__unavail" role="note">
+            <strong>{{ t('reader.notes.unavailableTitle') }}</strong>
+            <p>{{ t('reader.notes.unavailableBody') }}</p>
+          </aside>
+
           <label class="ag-pn__search">
             <Search :size="iconSizes.inline + 3" :stroke-width="ICON_STROKE" aria-hidden="true" />
             <input
@@ -176,8 +198,10 @@ const alertButtons = computed(() => [
               :body="entry.body"
               :date-label="when(entry)"
               :status="entry.status"
+              :can-reattach="!pageUnavailable"
               :quote-locale="locale"
               @jump="jump(entry)"
+              @reattach="reattach(entry)"
               @edit="editing = entry"
               @delete="removing = entry"
             />
@@ -194,8 +218,10 @@ const alertButtons = computed(() => [
               :body="null"
               :date-label="when(entry)"
               :status="entry.status"
+              :can-reattach="!pageUnavailable"
               :quote-locale="locale"
               @jump="jump(entry)"
+              @reattach="reattach(entry)"
               @delete="removing = entry"
             />
           </section>
@@ -291,6 +317,18 @@ const alertButtons = computed(() => [
   font-size: 13px;
   font-weight: 800;
   color: var(--ag-ink2);
+}
+.ag-pn__unavail {
+  padding: 12px 14px;
+  border-radius: 14px;
+  background: var(--ag-apr);
+  color: var(--ag-apr-t);
+  font-family: var(--ag-font-ui);
+  font-size: 13px;
+  line-height: 1.5;
+}
+.ag-pn__unavail p {
+  margin: 4px 0 0;
 }
 .ag-pn__search {
   display: flex;

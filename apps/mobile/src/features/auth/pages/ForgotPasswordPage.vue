@@ -5,6 +5,7 @@ import { ICON_STROKE, iconSizes } from '@amigurumi/design-tokens';
 import AuthLayout from '../components/AuthLayout.vue';
 import TextField from '../../../shared/components/TextField.vue';
 import { useLocale } from '../../../shared/components/useLocale.ts';
+import { env } from '../../../app/env.ts';
 import { useForgotForm } from '../composables/useForgotForm.ts';
 
 const { t } = useLocale();
@@ -43,7 +44,7 @@ const { email, errors, formError, sent, submitting, submit, openPrototypeReset }
           <MailCheck :size="iconSizes.large" :stroke-width="ICON_STROKE" />
         </template>
       </StatePanel>
-      <div class="mb-forgot__proto">
+      <div v-if="env.apiMode === 'mock'" class="mb-forgot__proto">
         <AgBadge tone="apricot">{{ t('state.prototype') }}</AgBadge>
         <p>{{ t('auth.forgot.prototypeNote') }}</p>
         <AgButton variant="secondary" block @click="openPrototypeReset">

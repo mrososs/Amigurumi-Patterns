@@ -6,6 +6,8 @@ import type { ReadingProgress } from '@amigurumi/contracts';
 import { useNative } from '../../../native/index.ts';
 import { usePutProgress, useProgressQuery } from '../api.ts';
 import { chooseRestoreTarget } from '../lib/position.ts';
+import { isGone, isRetryableWrite } from '../lib/writeErrors.ts';
+import { useWriteQueue } from './useWriteQueue.ts';
 import { createProgressSaver } from '../lib/progressSaver.ts';
 import type { ReaderScroll } from './useReaderScroll.ts';
 
@@ -32,13 +34,23 @@ export function useReadingProgress(options: ReadingProgressOptions) {
   const native = useNative();
   const queryClient = useQueryClient();
   const invalidate = useInvalidate();
+  const { queue } = useWriteQueue();
 
   const query = useProgressQuery(patternId, () => signedIn.value && article.value !== null);
   const mutation = usePutProgress();
   const restored = ref(false);
   const completedOverride = ref<boolean | null>(null);
 
-  const settled = computed(() => !signedIn.value || query.isSuccess.value || query.isError.value);
+  /** 404 only means "never opened before". Any other failure means we do NOT know the saved place. */
+  const hasNoProgress = computed(() => isGone(query.error.value));
+  const progressLoadFailed = computed(
+    () => signedIn.value && query.isError.value && !hasNoProgress.value,
+  );
+  // While the saved place cannot be read nothing is restored AND nothing is saved: a fresh position (the top of the
+  // article) must never overwrite the real one on the server.
+  const settled = computed(
+    () => !signedIn.value || query.isSuccess.value || (query.isError.value && hasNoProgress.value),
+  );
   const completedAt = computed(() => query.data.value?.completedAt ?? null);
   const isCompleted = computed(() => completedOverride.value ?? completedAt.value !== null);
 
@@ -69,14 +81,19 @@ export function useReadingProgress(options: ReadingProgressOptions) {
     delayMs: options.delayMs ?? 1500,
     snapshot,
     save: ({ scrollRatio, blockId }) => {
-      void writeProgress(scrollRatio, blockId)
-        ?.then((saved) => {
+      const run = async (): Promise<void> => {
+        const saved = await writeProgress(scrollRatio, blockId);
+        if (saved) {
           queryClient.setQueryData(
             ['getProgress', { params: { patternId: patternId.value } }],
             saved,
           );
-        })
-        .catch(() => undefined);
+        }
+      };
+      // A failed save is kept in memory and retried (back online, back in the foreground, back-off). The latest position wins.
+      void run().catch((error: unknown) => {
+        if (isRetryableWrite(error)) queue.enqueue('progress:' + patternId.value, run);
+      });
     },
   });
 
@@ -115,8 +132,10 @@ export function useReadingProgress(options: ReadingProgressOptions) {
     { immediate: true },
   );
 
-  async function setCompleted(completed: boolean): Promise<boolean> {
-    if (!signedIn.value) return false;
+  async function setCompleted(
+    completed: boolean,
+  ): Promise<{ ok: true } | { ok: false; error: unknown }> {
+    if (!signedIn.value) return { ok: false, error: new Error('not signed in') };
     completedOverride.value = completed;
     try {
       const saved = await writeProgress(scroll.ratio.value, scroll.topBlockId.value, completed);
@@ -128,10 +147,10 @@ export function useReadingProgress(options: ReadingProgressOptions) {
       }
       completedOverride.value = null;
       void invalidate('listProgress');
-      return true;
-    } catch {
+      return { ok: true };
+    } catch (error) {
       completedOverride.value = null;
-      return false;
+      return { ok: false, error };
     }
   }
 
@@ -141,5 +160,15 @@ export function useReadingProgress(options: ReadingProgressOptions) {
     flush();
   });
 
-  return { restored, isCompleted, completedAt, setCompleted, flush, saver };
+  return {
+    restored,
+    isCompleted,
+    completedAt,
+    setCompleted,
+    flush,
+    saver,
+    /** The saved place could not be read (not a 404): reading continues, saving is paused until a retry works. */
+    progressLoadFailed,
+    retryProgress: () => query.refetch(),
+  };
 }

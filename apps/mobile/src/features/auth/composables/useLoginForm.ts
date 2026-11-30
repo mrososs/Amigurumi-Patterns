@@ -1,6 +1,7 @@
-import { computed, ref } from 'vue';
+import { ref } from 'vue';
 import { isApiClientError, useApiMutation } from '@amigurumi/api-client';
 import { LoginRequestSchema } from '@amigurumi/contracts';
+import { useSubmitGuard } from '../../../shared/components/useSubmitGuard.ts';
 import { validateForm, serverFieldErrors, type FieldErrors } from './formErrors.ts';
 import { useCompleteSignIn } from './useCompleteSignIn.ts';
 
@@ -17,9 +18,10 @@ export function useLoginForm() {
   const errors = ref<FieldErrors<LoginField>>({});
   /** Message key for a problem that belongs to the whole form (wrong credentials, network, …). */
   const formError = ref('');
-  const submitting = computed(() => mutation.isPending.value);
+  const guard = useSubmitGuard();
+  const submitting = guard.running;
 
-  async function submit(): Promise<void> {
+  async function perform(): Promise<void> {
     formError.value = '';
     const result = validateForm(
       LoginRequestSchema,
@@ -39,6 +41,8 @@ export function useLoginForm() {
         formError.value = 'errors.unknown';
       } else if (error.code === 'unauthenticated') {
         formError.value = 'auth.errors.invalidCredentials';
+      } else if (error.code === 'forbidden') {
+        formError.value = 'auth.errors.suspended';
       } else if (error.code === 'validation_failed') {
         errors.value = serverFieldErrors(error, FIELDS);
         if (Object.keys(errors.value).length === 0) formError.value = 'auth.errors.generic';
@@ -46,6 +50,11 @@ export function useLoginForm() {
         formError.value = error.messageKey;
       }
     }
+  }
+
+  /** Ignored while a previous submit is still running (no duplicate requests). */
+  function submit(): Promise<unknown> {
+    return guard.run(perform);
   }
 
   return { email, password, errors, formError, submitting, submit };

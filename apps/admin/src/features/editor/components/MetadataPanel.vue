@@ -78,6 +78,7 @@ const summaryCounter = computed(() => `${form.summary.length} / 400`);
 
       <SwitchField
         v-model="form.protected"
+        :disabled="!canEdit"
         :label="t('adminEditor.meta.protect')"
         :description="t('adminEditor.meta.protectHint')"
       />
@@ -87,6 +88,7 @@ const summaryCounter = computed(() => `${form.summary.length} / 400`);
       <h3 id="meta-language" class="ed-meta__title">{{ t('adminEditor.meta.language') }}</h3>
       <SegmentedControl
         v-model="form.locale"
+        :disabled="!canEdit"
         :label="t('adminEditor.meta.articleLanguage')"
         :options="[
           { value: 'ar', label: 'العربية', dir: 'rtl' },

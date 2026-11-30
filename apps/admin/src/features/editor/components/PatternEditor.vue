@@ -15,6 +15,7 @@ import { usePublishFlow } from '../composables/usePublishFlow.ts';
 import { useTaxonomy } from '../composables/useTaxonomy.ts';
 import { useToasts } from '../composables/useToasts.ts';
 import { blockSnippet } from '../model/blockText.ts';
+import { withAdminUrls } from '../model/mediaMap.ts';
 import { readerViewFromForm } from '../model/readerView.ts';
 import ArticleBody from './ArticleBody.vue';
 import ConflictDialog from './ConflictDialog.vue';
@@ -22,8 +23,10 @@ import CoverHero from './CoverHero.vue';
 import EditorHeader from './EditorHeader.vue';
 import EditorSidePanel, { type SideTab } from './EditorSidePanel.vue';
 import LeaveDialog from './LeaveDialog.vue';
+import LifecycleDialog from './LifecycleDialog.vue';
 import MediaPickerDialog from './MediaPickerDialog.vue';
 import PublishDialog from './PublishDialog.vue';
+import StatusBanners from './StatusBanners.vue';
 import ToastStack from './ToastStack.vue';
 import ValidationSummary from './ValidationSummary.vue';
 
@@ -40,8 +43,8 @@ const AUTOSAVE_MS = 2500;
 // ── shared lookup data ────────────────────────────────────────────────
 const registry = createMediaRegistry();
 if (props.pattern) {
-  registry.refs.value = { ...props.pattern.media };
-  if (props.pattern.cover) registry.refs.value[props.pattern.cover.id] = props.pattern.cover;
+  registry.seed(props.pattern.media);
+  if (props.pattern.cover) registry.seed({ [props.pattern.cover.id]: props.pattern.cover });
 }
 onMounted(() => void preloadMedia(client, registry));
 
@@ -62,7 +65,7 @@ const draft = usePatternDraft({
     designerName: session.admin?.displayName ?? '',
   },
   autosaveDelay: AUTOSAVE_MS,
-  media: registry.refs,
+  onStoredMedia: registry.seed,
   flushValidation: () => {
     bridge.flush();
   },
@@ -88,15 +91,17 @@ onBeforeUnmount(() => {
   draft.dispose();
 });
 
+/** Archived patterns are read-only until restored; so is everyone whose role cannot edit. */
+const canEdit = computed(() => session.canEdit && !draft.readOnly.value);
 provideEditorContext({
   draft,
   registry,
   categories,
   tags,
   uiLocale: toRef(preferences, 'locale'),
-  canEdit: session.canEdit,
+  canEdit,
+  isEditor: session.canEdit,
 });
-const canEdit = session.canEdit;
 
 // ── toasts, publishing, leaving ───────────────────────────────────────
 const toasts = useToasts();
@@ -104,8 +109,13 @@ const flow = usePublishFlow({
   client,
   draft,
   getArticleJson: () => json.value,
-  licenseById: registry.licenses,
-  notify: (kind) => toasts.push('success', `adminEditor.toast.${kind}`),
+  registry,
+  notify: (kind) => {
+    toasts.push('success', `adminEditor.toast.${kind}`);
+  },
+  notifyError: (code) => {
+    toasts.push('error', `errors.${code}`);
+  },
 });
 
 let navigatingAfterCreate = false;
@@ -136,6 +146,21 @@ async function onUnpublish() {
   await flow.unpublish();
 }
 
+// ── archive / restore (confirmed in a dialog that explains the effects) ───
+const lifecycleKind = ref<'archive' | 'restore' | null>(null);
+
+async function confirmLifecycle() {
+  const kind = lifecycleKind.value;
+  if (!kind) return;
+  const done = kind === 'archive' ? await flow.archive() : await flow.restore();
+  if (done) lifecycleKind.value = null;
+}
+
+function gotoBlock(blockId: string) {
+  flow.close();
+  editorHandle.focusBlock(blockId);
+}
+
 // ── layout ────────────────────────────────────────────────────────────
 const wide = typeof window !== 'undefined' && window.matchMedia?.('(min-width: 1280px)').matches;
 const sideTab = ref<SideTab>(props.pattern && wide ? 'preview' : 'details');
@@ -144,15 +169,19 @@ const categoryName = computed(() => {
   const category = categories.value.find((c) => c.id === draft.form.categoryId);
   return category ? category.name[draft.form.locale] : '';
 });
+/** Delivery URLs of draft media only work through the admin origin (cookie), for the editor and the preview alike. */
+const previewMedia = computed(() => withAdminUrls(registry.refs.value));
 const previewView = computed(() =>
   readerViewFromForm({
     form: draft.form,
     article: lastValid.value,
-    cover: draft.form.coverMediaId ? (registry.refs.value[draft.form.coverMediaId] ?? null) : null,
+    cover: draft.form.coverMediaId ? (previewMedia.value[draft.form.coverMediaId] ?? null) : null,
     categoryName: categoryName.value,
   }),
 );
-const issueCount = computed(() => (check.value.valid ? 0 : check.value.issues.length));
+const issueCount = computed(
+  () => (check.value.valid ? 0 : check.value.issues.length) + draft.serverIssues.value.length,
+);
 const describe = (blockId: string) => blockSnippet(json.value, blockId);
 
 const coverOpen = ref(false);
@@ -177,6 +206,8 @@ const titleError = computed(() =>
       @publish="openPublish(false)"
       @schedule="openPublish(true)"
       @unpublish="onUnpublish"
+      @archive="lifecycleKind = 'archive'"
+      @restore="lifecycleKind = 'restore'"
       @resolve="draft.conflictOpen.value = true"
     />
 
@@ -196,8 +227,18 @@ const titleError = computed(() =>
           />
           <p v-if="titleError" class="ed-error" role="alert">{{ titleError }}</p>
         </div>
+        <StatusBanners
+          :busy="flow.busy.value"
+          @retry="onSave"
+          @restore="lifecycleKind = 'restore'"
+        />
         <CoverHero @pick="coverOpen = true" />
-        <ValidationSummary :check="check" :describe="describe" @goto="editorHandle.focusBlock" />
+        <ValidationSummary
+          :check="check"
+          :extra="draft.serverIssues.value"
+          :describe="describe"
+          @goto="editorHandle.focusBlock"
+        />
         <ArticleBody :editor="editor" />
       </main>
 
@@ -206,7 +247,7 @@ const titleError = computed(() =>
         :article="lastValid"
         :issue-count="issueCount"
         :view="previewView"
-        :media="registry.refs.value"
+        :media="previewMedia"
         :locale="draft.form.locale"
       />
     </div>
@@ -219,7 +260,14 @@ const titleError = computed(() =>
       @close="coverOpen = false"
       @cover="pickCover"
     />
-    <PublishDialog :flow="flow" />
+    <PublishDialog :flow="flow" @goto="gotoBlock" />
+    <LifecycleDialog
+      :kind="lifecycleKind"
+      :status="draft.meta.value.status"
+      :busy="flow.lifecycleBusy.value"
+      @confirm="confirmLifecycle"
+      @cancel="lifecycleKind = null"
+    />
     <ConflictDialog />
     <LeaveDialog :open="leave.dialogOpen.value" @answer="leave.answer" />
     <ToastStack :toasts="toasts.toasts.value" @dismiss="toasts.dismiss" />

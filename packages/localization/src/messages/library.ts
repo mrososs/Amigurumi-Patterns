@@ -24,6 +24,9 @@ export const en = {
   completedOn: 'Completed {date}',
   lastRead: 'Read {when}',
   loadError: 'We could not load your library.',
+  unavailable: 'Pattern unavailable',
+  removeSaved: 'Remove from saved',
+  removeSavedFailed: 'Could not remove it. Please try again.',
   notes: {
     title: 'My Notes',
     search: 'Search your notes',
@@ -34,6 +37,11 @@ export const en = {
     goToLine: 'Go to line',
     openPattern: 'Open pattern notes',
     unknownPattern: 'Pattern',
+    unavailablePattern: 'Pattern unavailable',
+    titleLoading: 'Loading title…',
+    titleFailed: 'Title unavailable right now',
+    titleRetry: 'Retry',
+    openUnavailable: 'This pattern is no longer available',
     loadError: 'We could not load your notes.',
   },
   reminders: {
@@ -119,6 +127,9 @@ export const ar: Mirror<typeof en> = {
   completedOn: 'اكتمل في {date}',
   lastRead: 'قُرئ {when}',
   loadError: 'تعذّر تحميل مكتبتك.',
+  unavailable: 'الباترون غير متاح',
+  removeSaved: 'إزالة من المحفوظات',
+  removeSavedFailed: 'تعذّرت الإزالة. حاولي مرة أخرى.',
   notes: {
     title: 'ملاحظاتي',
     search: 'ابحثي في ملاحظاتك',
@@ -129,6 +140,11 @@ export const ar: Mirror<typeof en> = {
     goToLine: 'اذهبي للسطر',
     openPattern: 'فتح ملاحظات الباترون',
     unknownPattern: 'باترون',
+    unavailablePattern: 'الباترون غير متاح',
+    titleLoading: 'جارٍ تحميل العنوان…',
+    titleFailed: 'العنوان غير متاح الآن',
+    titleRetry: 'إعادة المحاولة',
+    openUnavailable: 'لم يعد هذا الباترون متاحًا',
     loadError: 'تعذّر تحميل ملاحظاتك.',
   },
   reminders: {

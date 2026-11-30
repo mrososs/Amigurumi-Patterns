@@ -1,19 +1,28 @@
 import type { z } from 'zod';
-import { routes, type OperationId, type RouteDef } from '@amigurumi/contracts';
+import {
+  routes,
+  type JsonOperationId,
+  type RawOperationId,
+  type RouteDef,
+} from '@amigurumi/contracts';
 import { ApiClientError } from '../errors.ts';
 import type { ApiRequest, ApiResponse, Transport } from '../types.ts';
 import { createMockDb, type MockDb, type MockSeed } from './db.ts';
 import { takeFault } from './faults.ts';
 import { createHandlers } from './handlers/index.ts';
 import { checkAccessToken } from './handlers/tokens.ts';
+import { toLegacyShape } from './legacy.ts';
 import {
   fail,
   type ErrorReply,
   type HandlerContext,
   type MockHandlers,
   type MockSession,
+  type RawHandlerContext,
+  type RawReply,
   type Reply,
 } from './types.ts';
+import { registerBackend } from './upload.ts';
 
 export interface MockTransportOptions {
   /** Artificial latency in ms so loading states are visible. Tests pass 0. */
@@ -24,6 +33,11 @@ export interface MockTransportOptions {
   db?: MockDb;
   /** Clock, for tests that need a fixed "now". */
   now?: () => Date;
+  /**
+   * Answer like an older server: leave out the optional fields added in contract update 1
+   * (`MediaRef.licenseStatus`, `Category.cover`, `PatternDetail.favorited`). Proves clients tolerate their absence.
+   */
+  legacyShapes?: boolean;
 }
 
 export interface MockBackend {
@@ -66,6 +80,7 @@ function parseRequest(route: RouteDef, request: ApiRequest): Parsed | ErrorReply
       details.push({ path: key, message: 'Unknown query parameter' });
     }
   }
+  // Raw routes carry bytes, not a JSON body: there is nothing to parse.
   if (route.body) {
     const r = route.body.safeParse(request.body);
     if (r.success) parsed.body = r.data;
@@ -74,14 +89,39 @@ function parseRequest(route: RouteDef, request: ApiRequest): Parsed | ErrorReply
   return details.length > 0 ? fail('validation_failed', 'Invalid request', details) : parsed;
 }
 
-/** Who is calling? Reader token for `user` routes, the transport's admin session for `admin` routes. */
+/** The live administrator session of this transport (its "cookie"), or null when absent, revoked or expired. */
+function liveAdminSession(db: MockDb, now: Date) {
+  const session = db.adminSession;
+  if (!session) return null;
+  if (session.revokedAt !== null || Date.parse(session.expiresAt) <= now.getTime()) {
+    db.adminSession = null;
+    return null;
+  }
+  return session;
+}
+
+/**
+ * Who is calling? Reader token for `user` routes, the transport's admin session for `admin` routes.
+ * Public routes never fail, but still recognise a valid reader token (personalised responses) or the admin session.
+ */
 function authenticate(
   route: RouteDef,
   request: ApiRequest,
   db: MockDb,
   now: Date,
 ): MockSession | ErrorReply | null {
-  if (route.auth.kind === 'public') return null;
+  if (route.auth.kind === 'public') {
+    const check = checkAccessToken(db, request.accessToken, now);
+    const reader = check.ok ? db.users.get(check.userId) : undefined;
+    if (check.ok && reader?.status === 'active') {
+      return { kind: 'user', userId: reader.id, sessionId: check.sessionId };
+    }
+    const session = liveAdminSession(db, now);
+    const admin = session ? db.admins.get(session.adminId) : undefined;
+    return admin?.status === 'active'
+      ? { kind: 'admin', adminId: admin.id, role: admin.role }
+      : null;
+  }
 
   if (route.auth.kind === 'user') {
     const check = checkAccessToken(db, request.accessToken, now);
@@ -95,11 +135,8 @@ function authenticate(
     return { kind: 'user', userId: user.id, sessionId: check.sessionId };
   }
 
-  const session = db.adminSession;
-  if (!session || Date.parse(session.expiresAt) <= now.getTime()) {
-    db.adminSession = null;
-    return fail('unauthenticated', 'Administrator sign-in required');
-  }
+  const session = liveAdminSession(db, now);
+  if (!session) return fail('unauthenticated', 'Administrator sign-in required');
   const admin = db.admins.get(session.adminId);
   if (!admin || admin.status !== 'active') {
     db.adminSession = null;
@@ -115,6 +152,10 @@ function authenticate(
 const isErrorReply = (value: unknown): value is ErrorReply =>
   typeof value === 'object' && value !== null && 'status' in value && 'body' in value;
 
+function errorResponse(reply: ErrorReply): ApiResponse {
+  return { status: reply.status, body: reply.body, contentType: 'application/json' };
+}
+
 /**
  * Builds the in-browser API: an in-memory database seeded from fixtures plus one handler per operation.
  * State lives for the page session only and is never persisted.
@@ -124,6 +165,65 @@ export function createMockBackend(options: MockTransportOptions = {}): MockBacke
   const handlers: MockHandlers = createHandlers();
   const latency = options.latency ?? DEFAULT_LATENCY;
   const clock = options.now ?? (() => new Date());
+  const legacy = options.legacyShapes ?? false;
+
+  function runJson(
+    route: RouteDef,
+    parsed: Parsed,
+    session: MockSession | null,
+    now: Date,
+  ): ApiResponse {
+    const handler = handlers[route.operationId as JsonOperationId] as unknown as (
+      ctx: HandlerContext<JsonOperationId>,
+    ) => Reply<JsonOperationId>;
+    const reply = handler({
+      input: parsed,
+      session,
+      now,
+      db,
+    } as unknown as HandlerContext<JsonOperationId>);
+    // Clone so a UI mutating a response can never corrupt the in-memory database.
+    const body: unknown = structuredClone(reply.body);
+    return {
+      status: reply.status,
+      body: legacy ? toLegacyShape(body) : body,
+      contentType: 'application/json',
+    };
+  }
+
+  function runRaw(
+    route: RouteDef,
+    request: ApiRequest,
+    parsed: Parsed,
+    session: MockSession | null,
+    now: Date,
+  ): ApiResponse {
+    const handler = handlers[route.operationId as RawOperationId] as unknown as (
+      ctx: RawHandlerContext<RawOperationId>,
+    ) => RawReply;
+    // A Content-Type header wins over the Blob's own type, exactly like a real PUT.
+    const raw = request.rawBody;
+    const upload = raw
+      ? raw.data.type === raw.contentType
+        ? raw.data
+        : new Blob([raw.data], { type: raw.contentType })
+      : undefined;
+    const reply = handler({
+      input: { params: parsed.params, query: parsed.query, ...(upload ? { upload } : {}) },
+      session,
+      now,
+      db,
+    } as unknown as RawHandlerContext<RawOperationId>);
+    if (reply.body instanceof Blob) {
+      return {
+        status: reply.status,
+        body: reply.body,
+        contentType: reply.contentType ?? reply.body.type,
+      };
+    }
+    const body: unknown = structuredClone(reply.body);
+    return { status: reply.status, body, contentType: reply.contentType ?? 'application/json' };
+  }
 
   const transport: Transport = async (request): Promise<ApiResponse> => {
     const fault = takeFault(request.operationId);
@@ -131,46 +231,32 @@ export function createMockBackend(options: MockTransportOptions = {}): MockBacke
     else await Promise.resolve();
 
     if (fault === 'network') throw new ApiClientError({ code: 'network', status: 0 });
-    if (fault) {
-      const reply = fail(fault, `Injected fault: ${fault}`);
-      return { status: reply.status, body: reply.body };
-    }
+    if (fault) return errorResponse(fail(fault, `Injected fault: ${fault}`));
 
     const route = ROUTES.get(request.operationId);
-    if (!route) {
-      const reply = fail('not_found', `Unknown operation ${request.operationId}`);
-      return { status: reply.status, body: reply.body };
-    }
+    if (!route) return errorResponse(fail('not_found', `Unknown operation ${request.operationId}`));
 
     const now = clock();
     const session = authenticate(route, request, db, now);
-    if (isErrorReply(session)) return { status: session.status, body: session.body };
+    if (isErrorReply(session)) return errorResponse(session);
 
     const parsed = parseRequest(route, request);
-    if (isErrorReply(parsed)) return { status: parsed.status, body: parsed.body };
+    if (isErrorReply(parsed)) return errorResponse(parsed);
 
     try {
-      const handler = handlers[request.operationId] as (
-        ctx: HandlerContext<OperationId>,
-      ) => Reply<OperationId>;
-      const reply = handler({
-        input: parsed,
-        session,
-        now,
-        db,
-      } as unknown as HandlerContext<OperationId>);
-      // Clone so a UI mutating a response can never corrupt the in-memory database.
-      return { status: reply.status, body: structuredClone(reply.body) };
+      return route.raw
+        ? runRaw(route, request, parsed, session, now)
+        : runJson(route, parsed, session, now);
     } catch (error) {
-      const reply = fail(
-        'internal_error',
-        error instanceof Error ? error.message : 'Unexpected mock error',
+      return errorResponse(
+        fail('internal_error', error instanceof Error ? error.message : 'Unexpected mock error'),
       );
-      return { status: reply.status, body: reply.body };
     }
   };
 
-  return { transport, db };
+  const backend: MockBackend = { transport, db };
+  registerBackend(backend);
+  return backend;
 }
 
 export function createMockTransport(options: MockTransportOptions = {}): Transport {

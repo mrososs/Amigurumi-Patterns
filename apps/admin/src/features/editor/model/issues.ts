@@ -28,7 +28,7 @@ export type ArticleCheck =
 
 type Segment = string | number;
 
-function nearestBlockId(root: unknown, path: readonly Segment[]): string | null {
+export function nearestBlockId(root: unknown, path: readonly Segment[]): string | null {
   let node: unknown = root;
   let found: string | null = null;
   for (const segment of path) {
@@ -79,4 +79,29 @@ export function checkArticle(candidate: ArticleCandidate): ArticleCheck {
     issues.push({ code, blockId: block, path: path.join('.') });
   }
   return { valid: false, article: null, issues };
+}
+
+/**
+ * Maps errors reported by the API (`details[].path`, `adminValidateArticle.errors[].path`) to blocks of the document
+ * being edited, so they can be shown next to the block. Paths are dotted (`article.content.content.2.attrs.alt`);
+ * a leading `article.` is ignored. Errors that do not point into the article keep `blockId: null`.
+ */
+export function issuesFromServer(
+  errors: readonly { path: string; message: string }[],
+  candidate: unknown,
+): ArticleIssue[] {
+  const seen = new Set<string>();
+  const issues: ArticleIssue[] = [];
+  for (const error of errors) {
+    const dotted = error.path.replace(/^article\./u, '');
+    const path: Segment[] =
+      dotted === '' ? [] : dotted.split('.').map((s) => (/^\d+$/u.test(s) ? Number(s) : s));
+    const { code, blockId } = classify(path, { code: 'custom', message: error.message });
+    const block = blockId ?? nearestBlockId(candidate, path);
+    const key = `${code}:${block ?? dotted}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    issues.push({ code, blockId: block, path: dotted });
+  }
+  return issues;
 }

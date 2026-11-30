@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { useI18n } from 'vue-i18n';
-import { Clock, ChevronRight, Pencil, Trash2, TriangleAlert } from '@lucide/vue';
+import { Clock, ChevronRight, Link2, Pencil, Trash2, TriangleAlert } from '@lucide/vue';
 import type { HighlightColor } from '@amigurumi/contracts';
 import { ICON_STROKE, iconSizes } from '@amigurumi/design-tokens';
 import type { AnnotationStatus } from '../lib/annotations.ts';
@@ -22,8 +22,10 @@ defineProps<{
   quoteLocale: 'ar' | 'en';
   /** Hide jump/edit/delete when the card is only informational. */
   readonly?: boolean;
+  /** Offer "Re-attach" on an orphaned annotation (only where the pattern can be opened). */
+  canReattach?: boolean;
 }>();
-const emit = defineEmits<{ jump: []; edit: []; delete: [] }>();
+const emit = defineEmits<{ jump: []; edit: []; delete: []; reattach: [] }>();
 const { t } = useI18n();
 </script>
 
@@ -55,7 +57,16 @@ const { t } = useI18n();
         <Clock :size="13" :stroke-width="ICON_STROKE" aria-hidden="true" />
         <span class="ag-note__date">{{ dateLabel }}</span>
         <button
-          v-if="!readonly && status !== 'orphaned'"
+          v-if="!readonly && status === 'orphaned' && canReattach"
+          type="button"
+          class="ag-note__go"
+          @click="emit('reattach')"
+        >
+          <Link2 :size="14" :stroke-width="ICON_STROKE" aria-hidden="true" />
+          {{ t('reader.notes.reattach') }}
+        </button>
+        <button
+          v-if="!readonly && (status === 'exact' || status === 'relocated')"
           type="button"
           class="ag-note__go"
           @click="emit('jump')"

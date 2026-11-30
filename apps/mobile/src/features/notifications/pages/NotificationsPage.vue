@@ -6,12 +6,15 @@ import EmptyState from '../../../shared/components/EmptyState.vue';
 import ErrorState from '../../../shared/components/ErrorState.vue';
 import OfflineBanner from '../../../shared/components/OfflineBanner.vue';
 import PullRefresher from '../../../shared/components/PullRefresher.vue';
+import SignInPrompt from '../../../shared/components/SignInPrompt.vue';
 import TopBar from '../../../shared/components/TopBar.vue';
 import { useLocale } from '../../../shared/components/useLocale.ts';
+import { useSessionStore } from '../../../stores/session.ts';
 import NotificationItem from '../components/NotificationItem.vue';
 import { useNotifications } from '../composables/useNotifications.ts';
 
 const { t } = useLocale();
+const session = useSessionStore();
 const { query, items, groups, unreadCount, open, readAll, readingAll } = useNotifications();
 </script>
 
@@ -34,8 +37,9 @@ const { query, items, groups, unreadCount, open, readAll, readingAll } = useNoti
       <PullRefresher :refresh="() => query.refetch()" />
       <OfflineBanner />
 
+      <SignInPrompt v-if="!session.isSignedIn" />
       <div
-        v-if="query.isPending.value"
+        v-else-if="query.isPending.value"
         class="mb-notifs__skeleton"
         role="status"
         :aria-label="t('state.loading')"

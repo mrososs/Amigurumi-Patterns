@@ -17,7 +17,7 @@ export function createQueryClient(): QueryClient {
         gcTime: 10 * 60_000,
         refetchOnWindowFocus: false,
         retry: (failureCount, error) =>
-          isApiClientError(error) && error.code === 'network' ? failureCount < 2 : false,
+          isApiClientError(error) && error.code === 'network' ? failureCount < 1 : false,
       },
     },
   });

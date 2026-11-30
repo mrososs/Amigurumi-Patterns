@@ -1,8 +1,23 @@
 import type { z } from 'zod';
-import { routes, type AuthTokens, type OperationId, type RouteDef } from '@amigurumi/contracts';
+import {
+  routes,
+  type AuthTokens,
+  type JsonOperationId,
+  type OperationId,
+  type RawOperationId,
+  type RouteDef,
+} from '@amigurumi/contracts';
 import { ApiClientError, errorFromResponse, isApiClientError } from './errors.ts';
 import { createMemoryTokenStore, type TokenStore } from './tokens.ts';
-import type { ApiRequest, CallInput, CallOutput, InputArgs, RouteOf, Transport } from './types.ts';
+import type {
+  ApiRequest,
+  ApiResponse,
+  CallInput,
+  CallOutput,
+  InputArgs,
+  RouteOf,
+  Transport,
+} from './types.ts';
 
 const ROUTES = new Map<string, RouteDef>(
   (routes as readonly RouteDef[]).map((r) => [r.operationId, r]),
@@ -19,12 +34,30 @@ export interface ApiClientOptions {
   tokens?: TokenStore;
   /** Parse every 2xx body with its contract schema. On in development and tests, off in production builds. */
   validateResponses?: boolean;
-  /** Called when a refresh fails: the app should route to sign-in. */
+  /** Called when the refresh token is rejected for good: the app should route to sign-in. */
   onSessionLost?: () => void;
 }
 
+/** Input for operations whose request or response body is raw bytes (avatar upload, media content). */
+export interface RawInput {
+  params?: Record<string, string>;
+  query?: Record<string, unknown>;
+  /** The image bytes for upload operations. */
+  upload?: Blob;
+}
+
+export interface RawResult {
+  status: number;
+  /** Bytes for download operations (`getMyAvatar`, `getMedia`). `null` for 304 or when the body is JSON. */
+  blob: Blob | null;
+  /** Parsed JSON for upload operations that answer with JSON (`uploadMyAvatar` answers with the `User`). */
+  json: unknown;
+}
+
 export interface ApiClient {
-  call<Id extends OperationId>(id: Id, ...args: InputArgs<Id>): Promise<CallOutput<Id>>;
+  call<Id extends JsonOperationId>(id: Id, ...args: InputArgs<Id>): Promise<CallOutput<Id>>;
+  /** Operations with non-JSON bodies. Same authentication and refresh behaviour as `call`. */
+  callRaw(id: RawOperationId, input?: RawInput): Promise<RawResult>;
   readonly tokens: TokenStore;
 }
 
@@ -40,15 +73,26 @@ function issuesOf(error: z.ZodError) {
 
 const AUTH_ISSUING: ReadonlySet<OperationId> = new Set(['register', 'login']);
 
+/**
+ * Public routes whose answer is richer for a signed-in reader (`PatternDetail.favorited`). The token is attached when
+ * present; if the server rejects it (expired) the call is repeated as a guest, so a stale token can never break a public page.
+ */
+const OPTIONAL_AUTH: ReadonlySet<OperationId> = new Set(['getPattern']);
+
+interface SendInput {
+  params?: unknown;
+  query?: unknown;
+  body?: unknown;
+  upload?: Blob;
+  /** Send without credentials even if a token is stored. */
+  anonymous?: boolean;
+}
+
 export function createApiClient(options: ApiClientOptions): ApiClient {
   const tokens = options.tokens ?? createMemoryTokenStore();
-  let refreshing: Promise<AuthTokens | null> | null = null;
+  let refreshing: Promise<AuthTokens | 'unchanged'> | null = null;
 
-  async function send(
-    id: OperationId,
-    route: RouteDef,
-    input: { params?: unknown; query?: unknown; body?: unknown },
-  ) {
+  async function send(id: OperationId, route: RouteDef, input: SendInput): Promise<ApiResponse> {
     const params = (route.params ? route.params.parse(input.params ?? {}) : {}) as Record<
       string,
       string
@@ -75,31 +119,53 @@ export function createApiClient(options: ApiClientOptions): ApiClient {
       params,
       query,
       body,
-      accessToken: route.auth.kind === 'user' ? (tokens.get()?.accessToken ?? null) : null,
+      ...(input.upload
+        ? {
+            rawBody: {
+              data: input.upload,
+              contentType: input.upload.type || 'application/octet-stream',
+            },
+          }
+        : {}),
+      ...(route.raw?.response ? { expect: 'blob' as const } : {}),
+      accessToken:
+        route.auth.kind === 'user' || (OPTIONAL_AUTH.has(id) && input.anonymous !== true)
+          ? (tokens.get()?.accessToken ?? null)
+          : null,
       kind: route.auth.kind,
     };
     return options.transport(request);
   }
 
-  /** One refresh at a time: parallel 401s share a single rotation (avoids a false reuse alarm). */
-  function refresh(): Promise<AuthTokens | null> {
+  /**
+   * One refresh at a time: parallel 401s share a single rotation (avoids a false reuse alarm).
+   *
+   * - 200: new pair stored.
+   * - 401 / 403: the refresh token is dead → sign out and notify.
+   * - 409: another refresh won the race; the session is NOT revoked → keep the current tokens, no sign-out.
+   * - network error / 5xx / 429: transient → keep the tokens, surface the error, never sign the reader out.
+   */
+  function refresh(): Promise<AuthTokens | 'unchanged'> {
     refreshing ??= (async () => {
       const current = tokens.get();
-      if (!current) return null;
+      if (!current) return 'unchanged' as const;
       try {
         const route = getRoute('refresh');
-        const res = await send('refresh', route, {
-          body: { refreshToken: current.refreshToken },
-        });
-        if (res.status !== 200) throw errorFromResponse(res.status, res.body);
-        const next = (route as unknown as RouteDef).responses[200] as z.ZodType<AuthTokens>;
-        const parsed = next.parse(res.body);
-        tokens.set(parsed);
-        return parsed;
-      } catch {
-        tokens.set(null);
-        options.onSessionLost?.();
-        return null;
+        const res = await send('refresh', route, { body: { refreshToken: current.refreshToken } });
+        if (res.status === 409) return 'unchanged' as const;
+        if (res.status !== 200)
+          throw errorFromResponse(res.status, res.body, res.retryAfterSeconds);
+        const parsed = (route as unknown as RouteDef).responses[200] as z.ZodType<AuthTokens>;
+        const next = parsed.parse(res.body);
+        tokens.set(next);
+        return next;
+      } catch (error) {
+        if (isApiClientError(error) && (error.status === 401 || error.status === 403)) {
+          tokens.set(null);
+          options.onSessionLost?.();
+          return 'unchanged' as const;
+        }
+        throw error;
       } finally {
         refreshing = null;
       }
@@ -107,29 +173,23 @@ export function createApiClient(options: ApiClientOptions): ApiClient {
     return refreshing;
   }
 
-  async function call<Id extends OperationId>(
-    id: Id,
-    ...args: InputArgs<Id>
-  ): Promise<CallOutput<Id>> {
-    const route = getRoute(id) as unknown as RouteDef;
-    const input = (args[0] ?? {}) as CallInput<Id>;
-
+  /** Sends, and on an expired access token refreshes once and retries once. */
+  async function execute(id: OperationId, route: RouteDef, input: SendInput): Promise<ApiResponse> {
     let res = await send(id, route, input);
     if (res.status === 401 && route.auth.kind === 'user' && tokens.get()) {
+      const before = tokens.get()?.accessToken;
       const renewed = await refresh();
-      if (renewed) res = await send(id, route, input);
+      if (renewed !== 'unchanged' || tokens.get()?.accessToken !== before) {
+        res = await send(id, route, input);
+      }
     }
-
-    if (res.status < 200 || res.status >= 300) throw errorFromResponse(res.status, res.body);
-
-    // Sign-in style responses carry the token pair; keep it for subsequent calls.
-    if (AUTH_ISSUING.has(id)) {
-      const issued = (res.body as { tokens?: AuthTokens } | null)?.tokens;
-      if (issued) tokens.set(issued);
+    if (res.status === 401 && OPTIONAL_AUTH.has(id) && tokens.get() && input.anonymous !== true) {
+      res = await send(id, route, { ...input, anonymous: true });
     }
-    if (id === 'refresh') tokens.set(res.body as AuthTokens);
-    if (id === 'logout' || id === 'deleteMe') tokens.set(null);
+    return res;
+  }
 
+  function validate(route: RouteDef, id: OperationId, res: ApiResponse): unknown {
     const schema =
       route.responses[res.status] ?? route.responses[200] ?? route.responses[201] ?? null;
     if (options.validateResponses && schema) {
@@ -142,12 +202,46 @@ export function createApiClient(options: ApiClientOptions): ApiClient {
           details: issuesOf(parsed.error),
         });
       }
-      return parsed.data as CallOutput<Id>;
+      return parsed.data;
     }
-    return res.body as CallOutput<Id>;
+    return res.body;
   }
 
-  return { call, tokens };
+  async function call<Id extends JsonOperationId>(
+    id: Id,
+    ...args: InputArgs<Id>
+  ): Promise<CallOutput<Id>> {
+    const route = getRoute(id) as unknown as RouteDef;
+    const input = (args[0] ?? {}) as CallInput<Id>;
+
+    const res = await execute(id, route, input);
+    if (res.status < 200 || res.status >= 300) {
+      throw errorFromResponse(res.status, res.body, res.retryAfterSeconds);
+    }
+
+    // Sign-in style responses carry the token pair; keep it for subsequent calls.
+    if (AUTH_ISSUING.has(id)) {
+      const issued = (res.body as { tokens?: AuthTokens } | null)?.tokens;
+      if (issued) tokens.set(issued);
+    }
+    if (id === 'refresh') tokens.set(res.body as AuthTokens);
+    if (id === 'logout' || id === 'deleteMe') tokens.set(null);
+
+    return validate(route, id, res) as CallOutput<Id>;
+  }
+
+  async function callRaw(id: RawOperationId, input: RawInput = {}): Promise<RawResult> {
+    const route = getRoute(id) as unknown as RouteDef;
+    const res = await execute(id, route, input);
+    if (res.status === 304) return { status: 304, blob: null, json: null };
+    if (res.status < 200 || res.status >= 300) {
+      throw errorFromResponse(res.status, res.body, res.retryAfterSeconds);
+    }
+    if (res.body instanceof Blob) return { status: res.status, blob: res.body, json: null };
+    return { status: res.status, blob: null, json: validate(route, id, res) };
+  }
+
+  return { call, callRaw, tokens };
 }
 
 export { isApiClientError };

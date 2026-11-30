@@ -3,6 +3,8 @@ import { computed } from 'vue';
 import { RouterLink } from 'vue-router';
 import { useI18n } from 'vue-i18n';
 import {
+  Archive,
+  ArchiveRestore,
   ArrowLeft,
   CalendarClock,
   CircleCheck,
@@ -16,14 +18,23 @@ import {
 import { ICON_STROKE } from '@amigurumi/design-tokens';
 import { AgButton } from '@amigurumi/ui';
 import { formatRelative, type LocaleCode } from '@amigurumi/localization';
+import RowMenu from '../../../shared/ui/RowMenu.vue';
 import { useEditorContext } from '../composables/context.ts';
 import { autosaveNote, saveIndicator } from '../model/saveStatus.ts';
 import StatusChip from './StatusChip.vue';
 
 const props = defineProps<{ autosaveDelay: number; busy?: boolean }>();
-defineEmits<{ save: []; publish: []; schedule: []; unpublish: []; resolve: [] }>();
+defineEmits<{
+  save: [];
+  publish: [];
+  schedule: [];
+  unpublish: [];
+  resolve: [];
+  archive: [];
+  restore: [];
+}>();
 const { t } = useI18n();
-const { draft, canEdit, uiLocale } = useEditorContext();
+const { draft, canEdit, isEditor, uiLocale } = useEditorContext();
 
 const indicator = computed(() =>
   saveIndicator({
@@ -137,6 +148,24 @@ const previewTo = computed(() =>
           </AgButton>
         </template>
       </template>
+      <AgButton
+        v-if="isEditor && draft.readOnly.value"
+        variant="secondary"
+        :disabled="busy"
+        @click="$emit('restore')"
+      >
+        <ArchiveRestore :size="16" :stroke-width="ICON_STROKE" aria-hidden="true" />
+        {{ t('adminEditor.header.restore') }}
+      </AgButton>
+      <RowMenu
+        v-if="isEditor && !draft.isNew.value && !draft.readOnly.value"
+        :label="t('adminEditor.header.more')"
+      >
+        <button type="button" role="menuitem" class="adm-menu-item" @click="$emit('archive')">
+          <Archive :size="16" :stroke-width="ICON_STROKE" aria-hidden="true" />
+          {{ t('adminEditor.header.archive') }}
+        </button>
+      </RowMenu>
     </div>
   </header>
 </template>

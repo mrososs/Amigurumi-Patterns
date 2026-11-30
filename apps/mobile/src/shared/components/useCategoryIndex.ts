@@ -1,23 +1,21 @@
 import { computed } from 'vue';
 import { useApiQuery } from '@amigurumi/api-client';
-import { CategorySchema, type Category, type MediaRef } from '@amigurumi/contracts';
+import type { Category, MediaRef } from '@amigurumi/contracts';
 import { useLocale } from './useLocale.ts';
 
 /**
- * Categories with their localised names and a cover photograph. The categories endpoint only carries a
- * `coverMediaId`, so the cover is borrowed from a pattern of that category in the (cached) home feed;
- * without one the tile shows the labelled photo placeholder.
+ * Categories with their localised names and a cover photograph. The cover is `Category.cover` when the API sends
+ * it (it is optional: older servers omit it); otherwise it is borrowed from a pattern of that category in the
+ * (cached) home feed; without either, the tile shows the labelled photo placeholder.
  */
 export function useCategoryIndex() {
   const { locale } = useLocale();
   const categoriesQuery = useApiQuery('listCategories');
   const feedQuery = useApiQuery('getHomeFeed', () => ({ query: { locale: locale.value } }));
 
-  // `CategoryList.items` is typed `unknown[]` by the contract helper, so the items are narrowed with their schema.
-  const categories = computed<Category[]>(() => {
-    const parsed = CategorySchema.array().safeParse(categoriesQuery.data.value?.items ?? []);
-    return parsed.success ? [...parsed.data].sort((a, b) => a.sortOrder - b.sortOrder) : [];
-  });
+  const categories = computed<Category[]>(() =>
+    [...(categoriesQuery.data.value?.items ?? [])].sort((a, b) => a.sortOrder - b.sortOrder),
+  );
 
   const coverByCategory = computed(() => {
     const map = new Map<string, MediaRef>();
@@ -34,7 +32,8 @@ export function useCategoryIndex() {
     return found ? found.name[locale.value] : '';
   }
   function coverOf(categoryId: string): MediaRef | null {
-    return coverByCategory.value.get(categoryId) ?? null;
+    const own = categories.value.find((c) => c.id === categoryId)?.cover;
+    return own ?? coverByCategory.value.get(categoryId) ?? null;
   }
 
   return { categories, nameOf, coverOf, query: categoriesQuery };

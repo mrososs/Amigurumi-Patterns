@@ -11,7 +11,9 @@ import {
   type ApiClient,
   type Transport,
 } from '@amigurumi/api-client';
+import type { User } from '@amigurumi/contracts';
 import { createAppI18n, type LocaleCode } from '@amigurumi/localization';
+import { useSessionStore } from '../../stores/session.ts';
 
 /**
  * Test helpers (used by `*.test.ts` only; never imported by the app).
@@ -74,6 +76,8 @@ export interface MountOptions {
   /** Where the router starts, e.g. `/auth/login?redirect=%2Ftabs%2Flibrary`. */
   initialRoute?: string;
   props?: Record<string, unknown>;
+  /** Start with a signed-in reader (before the component is created), optionally overriding user fields. */
+  signedIn?: true | Partial<User>;
 }
 
 const Blank = defineComponent({ render: () => h('div') });
@@ -100,6 +104,14 @@ export async function mountWithApp(
   });
   await router.push(options.initialRoute ?? '/');
   await router.isReady();
+
+  if (options.signedIn) {
+    useSessionStore().setUser({
+      ...fakeUser,
+      ...(options.signedIn === true ? {} : options.signedIn),
+    });
+    client.tokens.set(fakeTokens);
+  }
 
   const i18n = createAppI18n(options.locale ?? 'en');
   const wrapper = mount(component as DefineComponent, {
@@ -134,13 +146,13 @@ export async function settle(times = 6): Promise<void> {
 }
 
 /** A contract-valid reader. */
-export const fakeUser = {
+export const fakeUser: User = {
   id: '0190a000-0000-7000-8000-000000000001',
   email: 'demo@amigurumi.test',
   displayName: 'Demo Reader',
   avatarMediaId: null,
-  locale: 'en' as const,
-  status: 'active' as const,
+  locale: 'en',
+  status: 'active',
   emailVerifiedAt: null,
   createdAt: '2026-01-01T00:00:00.000Z',
 };
@@ -189,4 +201,10 @@ export function withIonicMocks<T extends object>(actual: T): T {
       },
     },
   };
+}
+
+/** Signs the fake reader in after mounting (session user plus tokens in the client's memory store). */
+export function signInTestUser(harness: AppHarness, overrides: Partial<User> = {}): void {
+  useSessionStore().setUser({ ...fakeUser, ...overrides });
+  harness.client.tokens.set(fakeTokens);
 }

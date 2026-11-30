@@ -1,36 +1,35 @@
-import { computed } from 'vue';
+import { watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
-import { useApiMutation, useApiQuery, useInvalidate } from '@amigurumi/api-client';
+import { useFavorites } from '../favorites/useFavorites.ts';
 import { useSessionStore } from '../../stores/session.ts';
-import { useToast } from './useToast.ts';
+import { errorMessageKey } from './apiErrors.ts';
 import { useLocale } from './useLocale.ts';
+import { useToast } from './useToast.ts';
 
 /**
- * Saved (favourite) state for pattern cards. Guests are sent to sign in; signed-in readers toggle through
- * `addFavorite` / `removeFavorite` and the list is re-fetched afterwards.
+ * Bookmark state for pattern cards and grids. The favourites logic itself lives in `shared/favorites`
+ * (one store for the whole app); this adapter only adds what a list screen needs: guests are sent to sign in,
+ * a failed save is explained with a translated toast, and the full favourites list is loaded once.
  */
 export function useSavedPatterns() {
+  const favorites = useFavorites();
   const session = useSessionStore();
   const router = useRouter();
   const route = useRoute();
-  const invalidate = useInvalidate();
   const toast = useToast();
   const { t } = useLocale();
 
-  const favorites = useApiQuery(
-    'listFavorites',
-    { query: { page: 1, pageSize: 100 } },
-    { enabled: computed(() => session.isSignedIn) },
-  );
-  const saved = computed(
-    () => new Set((favorites.data.value?.items ?? []).map((entry) => entry.pattern.id)),
+  watch(
+    () => session.isSignedIn,
+    (signedIn) => {
+      if (signedIn) void favorites.ensureLoaded();
+    },
+    { immediate: true },
   );
 
-  const add = useApiMutation('addFavorite', { onSuccess: () => invalidate('listFavorites') });
-  const remove = useApiMutation('removeFavorite', { onSuccess: () => invalidate('listFavorites') });
-
+  /** `true` only when the pattern is known to be saved; unknown counts as not saved. */
   function isSaved(patternId: string): boolean {
-    return saved.value.has(patternId);
+    return favorites.isFavorite(patternId) === true;
   }
 
   async function toggle(patternId: string): Promise<void> {
@@ -39,12 +38,9 @@ export function useSavedPatterns() {
       await router.push({ path: '/auth/login', query: { redirect: route.fullPath } });
       return;
     }
-    try {
-      if (isSaved(patternId)) await remove.mutateAsync({ params: { patternId } });
-      else await add.mutateAsync({ params: { patternId } });
-    } catch {
-      toast(t('home.shared.saveFailed'), 'error');
-    }
+    const result = await favorites.toggle(patternId);
+    if (!result.ok)
+      toast(`${t('home.shared.saveFailed')} ${t(errorMessageKey(result.error))}`, 'error');
   }
 
   return { isSaved, toggle };

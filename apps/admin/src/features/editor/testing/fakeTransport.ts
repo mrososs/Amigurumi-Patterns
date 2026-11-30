@@ -31,11 +31,21 @@ const STATUS: Partial<Record<ErrorCode, number>> = {
   internal_error: 500,
 };
 
-export function apiError(code: ErrorCode): ApiResponse {
+export function apiError(
+  code: ErrorCode,
+  details?: readonly { path: string; message: string }[],
+): ApiResponse {
   return {
     status: STATUS[code] ?? 500,
-    body: { error: { code, message: code, requestId: 'req_test' } },
+    body: {
+      error: { code, message: code, requestId: 'req_test', ...(details ? { details } : {}) },
+    },
   };
+}
+
+/** The real API's stale-revision answer: the stored revision travels in `details[0].message`. */
+export function revisionConflict(current: number): ApiResponse {
+  return apiError('revision_conflict', [{ path: 'revision', message: String(current) }]);
 }
 
 /** A real `ApiClient` over a scripted transport: error mapping and request building are the production code. */

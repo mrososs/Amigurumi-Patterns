@@ -9,7 +9,9 @@ import {
   revokeFamily,
   revokeSession,
 } from './tokens.ts';
+import { issueVerification } from './verification.ts';
 import { userView } from './views.ts';
+import { recordMail } from '../mailbox.ts';
 
 function findByEmail(db: MockDb, email: string): StoredUser | undefined {
   const wanted = email.trim().toLowerCase();
@@ -17,7 +19,7 @@ function findByEmail(db: MockDb, email: string): StoredUser | undefined {
 }
 
 export const authHandlers: HandlerGroup<
-  'register' | 'login' | 'refresh' | 'logout' | 'forgotPassword' | 'resetPassword'
+  'register' | 'login' | 'refresh' | 'logout' | 'forgotPassword' | 'resetPassword' | 'verifyEmail'
 > = {
   register: ({ db, input, now }) => {
     const body = input.body;
@@ -53,6 +55,7 @@ export const authHandlers: HandlerGroup<
       readAt: null,
       createdAt: now.toISOString(),
     });
+    issueVerification(db, user, now);
     const session = createSession(db, now, user.id, null);
     return ok({ user: userView(user), tokens: issueTokens(db, now, session) }, 201);
   },
@@ -103,11 +106,13 @@ export const authHandlers: HandlerGroup<
     // Always 200: never reveal whether the address has an account.
     const user = findByEmail(db, input.body.email);
     if (user && user.status !== 'deleted') {
-      db.resetTokens.set(`mock-reset-${user.id}-${db.nextToken()}-${'x'.repeat(8)}`, {
+      const token = `mock-reset-${user.id}-${db.nextToken()}-${'x'.repeat(8)}`;
+      db.resetTokens.set(token, {
         userId: user.id,
         expiresAt: now.getTime() + 30 * 60 * 1000,
         used: false,
       });
+      recordMail({ to: user.email, kind: 'reset-password', token, sentAt: now.toISOString() });
     }
     return ok({ ok: true });
   },
@@ -132,6 +137,19 @@ export const authHandlers: HandlerGroup<
     }
     user.password = password;
     revokeAllSessions(db, user.id, now);
+    return ok({ ok: true });
+  },
+
+  verifyEmail: ({ db, input, now }) => {
+    const entry = db.verificationTokens.get(input.body.token);
+    const user = entry ? db.users.get(entry.userId) : undefined;
+    if (!entry || !user || entry.used || entry.expiresAt <= now.getTime()) {
+      return fail('validation_failed', 'Verification token is invalid, used or expired', [
+        { path: 'token', message: 'Invalid or expired token' },
+      ]);
+    }
+    entry.used = true;
+    user.emailVerifiedAt ??= now.toISOString();
     return ok({ ok: true });
   },
 };

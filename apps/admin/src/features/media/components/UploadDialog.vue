@@ -21,6 +21,10 @@ const panel = ref<HTMLElement | null>(null);
 const picker = ref<HTMLInputElement | null>(null);
 
 function close() {
+  if (props.flow.step.value === 'uploading') {
+    props.flow.cancel();
+    return;
+  }
   if (props.flow.busy.value) return;
   void props.flow.abandon();
   emit('close');
@@ -144,7 +148,7 @@ function onDrop(event: DragEvent) {
           />
         </div>
 
-        <p v-if="flow.simulated" class="adm-banner adm-banner--sample" role="note">
+        <p v-if="flow.prototype" class="adm-banner adm-banner--sample" role="note">
           <FlaskConical
             class="adm-banner__icon"
             :size="iconSizes.nav"
@@ -155,9 +159,14 @@ function onDrop(event: DragEvent) {
         </p>
 
         <div class="up__actions">
-          <AgButton variant="secondary" class="adm-btn" :disabled="flow.busy.value" @click="close">
+          <AgButton
+            variant="secondary"
+            class="adm-btn"
+            :disabled="flow.busy.value && flow.step.value !== 'uploading'"
+            @click="close"
+          >
             {{
-              flow.step.value === 'details'
+              flow.step.value === 'details' || flow.step.value === 'uploading'
                 ? t('adminMedia.uploadFlow.cancel')
                 : t('actions.cancel')
             }}
@@ -169,7 +178,20 @@ function onDrop(event: DragEvent) {
             :loading="flow.busy.value"
             @click="flow.upload()"
           >
-            {{ t('adminMedia.uploadFlow.startUpload') }}
+            {{
+              flow.error.value && flow.file.value
+                ? t('adminMedia.uploadFlow.retry')
+                : t('adminMedia.uploadFlow.startUpload')
+            }}
+          </AgButton>
+          <AgButton
+            v-if="flow.step.value === 'details' && flow.error.value"
+            variant="ghost"
+            class="adm-btn"
+            :disabled="flow.busy.value"
+            @click="flow.chooseAnother()"
+          >
+            {{ t('adminMedia.uploadFlow.chooseFile') }}
           </AgButton>
           <AgButton
             v-else-if="flow.step.value === 'details'"

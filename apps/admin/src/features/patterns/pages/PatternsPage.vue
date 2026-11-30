@@ -16,6 +16,7 @@ import { usePatternActions } from '../composables/usePatternActions.ts';
 import { PATTERN_PAGE_SIZE, usePatternList } from '../composables/usePatternList.ts';
 import { usePatternCounts } from '../../../shared/composables/usePatternCounts.ts';
 import { sortDirection } from '../types.ts';
+import ArchiveRestoreDialogs from '../components/ArchiveRestoreDialogs.vue';
 import DeletePatternDialog from '../components/DeletePatternDialog.vue';
 import LicenceBanner from '../components/LicenceBanner.vue';
 import PatternFilters from '../components/PatternFilters.vue';
@@ -78,12 +79,13 @@ const subtitle = computed(() => {
         :loading="loading"
         :sort="sortDirection(filters.sort)"
         :category-names="categories.names.value"
-        :flagged-media="unconfirmed.ids.value"
         :can-edit="session.canEdit"
         :can-delete="session.isOwner"
         @sort="setSort"
         @delete="actions.requestDelete"
         @unpublish="actions.unpublishRow"
+        @archive="actions.requestArchive"
+        @restore="actions.requestRestore"
       >
         <template #empty>
           <StatePanel
@@ -117,11 +119,19 @@ const subtitle = computed(() => {
 
     <DeletePatternDialog
       :target="actions.target.value"
-      :busy="actions.deleting.value"
+      :busy="actions.busy.value"
       :error="actions.error.value"
-      @confirm="actions.confirmDelete"
-      @cancel="actions.cancelDelete"
-      @unpublish="actions.unpublishInstead"
+      @confirm="actions.confirm"
+      @cancel="actions.cancel"
+      @archive="actions.archiveInstead"
+    />
+    <ArchiveRestoreDialogs
+      :archive-target="actions.archiveTarget.value"
+      :restore-target="actions.restoreTarget.value"
+      :busy="actions.busy.value"
+      :error="actions.error.value"
+      @confirm="actions.confirm"
+      @cancel="actions.cancel"
     />
   </section>
 </template>

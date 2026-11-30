@@ -8,5 +8,9 @@
     "test:e2e": "playwright test",
     "test:visual": "playwright test --grep @visual",
     "report": "playwright show-report"
+  },
+  "dependencies": {
+    "@amigurumi/contracts": "workspace:*",
+    "zod": "^4.6.7"
   }
 }

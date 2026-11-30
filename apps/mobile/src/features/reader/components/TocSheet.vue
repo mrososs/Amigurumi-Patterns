@@ -1,11 +1,12 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
-import { ChevronRight, Search, StickyNote } from '@lucide/vue';
+import { ChevronRight, Search, StickyNote, X } from '@lucide/vue';
 import type { TocEntry } from '@amigurumi/article-schema';
 import { ICON_STROKE, iconSizes } from '@amigurumi/design-tokens';
 import type { LocaleCode } from '@amigurumi/localization';
 import { formatNumber, formatPercent } from '@amigurumi/localization';
+import { foldWithMap, MIN_QUERY_LENGTH, normalizeQuery, type SearchHit } from '../lib/search.ts';
 import BottomSheet from './BottomSheet.vue';
 import TocList from './TocList.vue';
 
@@ -17,8 +18,19 @@ const props = defineProps<{
   ratio: number;
   locale: LocaleCode;
   notesCount: number | null;
+  /** Matches of the typed text in the article (the page runs the search), and how many there are in all. */
+  hits: readonly SearchHit[];
+  totalHits: number;
 }>();
-const emit = defineEmits<{ select: [id: string]; close: []; notes: [] }>();
+const emit = defineEmits<{
+  select: [id: string];
+  close: [];
+  notes: [];
+  /** The search text changed (the page searches the article and highlights nothing yet). */
+  search: [query: string];
+  /** A result row was chosen: jump there and mark every match for a moment. */
+  selectHit: [index: number];
+}>();
 const { t } = useI18n();
 
 const query = ref('');
@@ -28,11 +40,16 @@ watch(
     if (!open) query.value = '';
   },
 );
+watch(query, (value) => {
+  emit('search', value);
+});
+const typed = computed(() => Array.from(query.value.trim()).length);
+const searching = computed(() => query.value.trim().length > 0);
 
 const filtered = computed(() => {
-  const needle = query.value.trim().toLocaleLowerCase();
+  const needle = normalizeQuery(query.value);
   return needle
-    ? props.entries.filter((e) => e.text.toLocaleLowerCase().includes(needle))
+    ? props.entries.filter((e) => foldWithMap(e.text).text.includes(needle))
     : props.entries;
 });
 const summary = computed(() =>
@@ -57,7 +74,7 @@ const summary = computed(() =>
     <template #head-extra>
       <span class="ag-toc-sheet__summary">{{ summary }}</span>
     </template>
-    <label v-if="entries.length > 4" class="ag-toc-sheet__search">
+    <label class="ag-toc-sheet__search">
       <Search :size="iconSizes.inline + 3" :stroke-width="ICON_STROKE" aria-hidden="true" />
       <input
         v-model="query"
@@ -65,12 +82,57 @@ const summary = computed(() =>
         :placeholder="t('reader.contents.search')"
         :aria-label="t('reader.contents.search')"
       />
+      <button
+        v-if="searching"
+        type="button"
+        class="ag-toc-sheet__clear"
+        :aria-label="t('reader.contents.searchClear')"
+        @click="query = ''"
+      >
+        <X :size="iconSizes.inline + 2" :stroke-width="ICON_STROKE" aria-hidden="true" />
+      </button>
     </label>
+
+    <section v-if="searching" class="ag-toc-sheet__results" aria-live="polite">
+      <h3 class="ag-toc-sheet__heading">{{ t('reader.contents.inText') }}</h3>
+      <p v-if="typed < MIN_QUERY_LENGTH" class="ag-toc-sheet__empty">
+        {{ t('reader.contents.searchTooShort') }}
+      </p>
+      <p v-else-if="totalHits === 0" class="ag-toc-sheet__empty">
+        {{ t('reader.contents.searchNone', { query: query.trim() }) }}
+      </p>
+      <template v-else>
+        <p class="ag-toc-sheet__count-line">
+          {{
+            t('reader.contents.searchResults', { n: formatNumber(totalHits, locale) }, totalHits)
+          }}
+        </p>
+        <ul class="ag-toc-sheet__hits">
+          <li v-for="hit in hits" :key="hit.index">
+            <button type="button" class="ag-toc-sheet__hit" @click="emit('selectHit', hit.index)">
+              <span dir="auto"
+                >{{ hit.before }}<mark>{{ hit.hit }}</mark
+                >{{ hit.after }}</span
+              >
+            </button>
+          </li>
+        </ul>
+        <p v-if="totalHits > hits.length" class="ag-toc-sheet__more">
+          {{
+            t('reader.contents.searchMore', { n: formatNumber(totalHits - hits.length, locale) })
+          }}
+        </p>
+      </template>
+      <h3 v-if="filtered.length > 0" class="ag-toc-sheet__heading">
+        {{ t('reader.contents.sections') }}
+      </h3>
+    </section>
+
     <p v-if="entries.length === 0" class="ag-toc-sheet__empty">{{ t('reader.contents.empty') }}</p>
-    <p v-else-if="filtered.length === 0" class="ag-toc-sheet__empty">
+    <p v-else-if="filtered.length === 0 && !searching" class="ag-toc-sheet__empty">
       {{ t('reader.contents.noMatch') }}
     </p>
-    <div v-else class="ag-toc-sheet__list">
+    <div v-else-if="filtered.length > 0" class="ag-toc-sheet__list">
       <TocList
         :entries="filtered"
         :all="entries"
@@ -125,6 +187,65 @@ const summary = computed(() =>
 .ag-toc-sheet__search:focus-within {
   outline: 3px solid var(--ag-pri);
   outline-offset: 1px;
+}
+.ag-toc-sheet__clear {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  inline-size: 36px;
+  block-size: 36px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--ag-mut);
+  cursor: pointer;
+}
+.ag-toc-sheet__heading {
+  margin: var(--ag-space-3) 0 6px;
+  font-size: 12.5px;
+  font-weight: 800;
+  color: var(--ag-ink2);
+}
+.ag-toc-sheet__count-line,
+.ag-toc-sheet__more {
+  margin: 0 0 6px;
+  font-size: 12.5px;
+  color: var(--ag-mut);
+}
+.ag-toc-sheet__hits {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.ag-toc-sheet__hit {
+  inline-size: 100%;
+  min-block-size: var(--ag-target);
+  padding: 8px 12px;
+  border: 1px solid var(--ag-line);
+  border-radius: 12px;
+  background: var(--ag-surf);
+  color: var(--ag-ink);
+  font-family: var(--ag-font-reading);
+  font-size: 14px;
+  line-height: 1.55;
+  text-align: start;
+  cursor: pointer;
+}
+.ag-toc-sheet__hit mark {
+  padding: 0 2px;
+  border-radius: 3px;
+  background: var(--ag-hl-yellow);
+  color: var(--ag-ink);
+}
+.ag-toc-sheet__hit:focus-visible,
+.ag-toc-sheet__clear:focus-visible {
+  outline: 3px solid var(--ag-pri);
+  outline-offset: 2px;
 }
 .ag-toc-sheet__list {
   margin-inline: calc(var(--ag-space-5) * -1);

@@ -2,7 +2,6 @@
 import { computed, ref } from 'vue';
 import { IonContent, IonPage } from '@ionic/vue';
 import { useApiQuery } from '@amigurumi/api-client';
-import { TagSchema } from '@amigurumi/contracts';
 import { AgSkeleton } from '@amigurumi/ui';
 import CategoryTile from '../../../shared/components/CategoryTile.vue';
 import ErrorState from '../../../shared/components/ErrorState.vue';
@@ -24,14 +23,12 @@ const recent = useRecentSearchesStore();
 const search = useSearchNavigation();
 
 const word = ref('');
-const popular = computed(() => {
-  const parsed = TagSchema.array().safeParse(tags.data.value?.items ?? []);
-  if (!parsed.success) return [];
-  return [...parsed.data]
+const popular = computed(() =>
+  [...(tags.data.value?.items ?? [])]
     .sort((a, b) => b.patternCount - a.patternCount)
     .slice(0, 8)
-    .map((tag) => tag.name[locale.value]);
-});
+    .map((tag) => tag.name[locale.value]),
+);
 
 async function refresh(): Promise<void> {
   await Promise.all([index.query.refetch(), tags.refetch()]);

@@ -51,6 +51,17 @@ html[dir='rtl'] .mb-flip {
   font-weight: 600;
 }
 
+/* Neutral notice above a form ("your session ended"). */
+.mb-form-notice {
+  margin: 0;
+  padding: 12px 14px;
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--ag-info) 14%, var(--ag-surf));
+  color: var(--ag-ink);
+  font-size: 13.5px;
+  font-weight: 600;
+}
+
 /* Chips are 36px tall in the design; their tap area is stretched to the 48px target without changing the look. */
 .mb-chips .ag-chip {
   position: relative;

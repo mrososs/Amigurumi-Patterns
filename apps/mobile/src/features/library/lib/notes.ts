@@ -1,9 +1,10 @@
-import type { PatternSummary, StickyNote } from '@amigurumi/contracts';
+import type { StickyNote } from '@amigurumi/contracts';
+import type { PatternBrief } from './patternLookup.ts';
 
 export interface NoteGroup {
   patternId: string;
   /** `undefined` when the pattern is not among the reader's saved, in-progress or completed patterns. */
-  pattern: PatternSummary | undefined;
+  pattern: PatternBrief | undefined;
   notes: StickyNote[];
 }
 
@@ -14,7 +15,7 @@ export interface NoteGroup {
 export function groupNotesByPattern(
   notes: readonly StickyNote[],
   query: string,
-  patterns: ReadonlyMap<string, PatternSummary>,
+  patterns: ReadonlyMap<string, PatternBrief>,
 ): NoteGroup[] {
   const needle = query.trim().toLocaleLowerCase();
   const groups = new Map<string, NoteGroup>();

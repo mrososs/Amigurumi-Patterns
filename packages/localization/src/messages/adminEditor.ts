@@ -14,6 +14,9 @@ export const en = {
     preview: 'Preview on phone',
     schedule: 'Schedule',
     unpublish: 'Unpublish',
+    more: 'More actions',
+    archive: 'Archive',
+    restore: 'Restore to draft',
   },
   status: {
     new: 'New',
@@ -105,6 +108,7 @@ export const en = {
     'pending-confirmation': 'Licence pending',
     'licence-check': 'Licence check',
     blocked: 'Blocked',
+    unknown: 'Licence unknown',
   },
   picker: {
     titleCover: 'Choose a cover image',
@@ -118,6 +122,7 @@ export const en = {
     blockedHint: 'Blocked images cannot be used.',
     licenseWarning: 'This licence is not confirmed. Publishing will warn you about it.',
     insert: 'Insert image',
+    upload: 'Upload new image',
   },
   cover: {
     add: 'Add a cover image',
@@ -228,6 +233,15 @@ export const en = {
     scheduleHint: 'The pattern stays a draft until the chosen time.',
     scheduleAt: 'Publish on',
     scheduleInvalid: 'Choose a date and time in the future.',
+    ack: 'I understand that some images have an unconfirmed or unknown licence and publish anyway.',
+    lookingUp: 'Checking the licence of the images…',
+    lookupFailed: 'Could not check the licence of every image.',
+    serverFailed: 'Could not run the server check of the article.',
+    detail: {
+      media: 'Image {name}: licence is {status}',
+      cover: 'A cover image is required',
+      summary: 'A summary is required',
+    },
     level: { pass: 'Done', warn: 'Warning', fail: 'Must fix', info: 'Note' },
     error: {
       content_unsafe:
@@ -253,9 +267,13 @@ export const en = {
     blocked: { pass: 'No blocked media', fail: '{n} blocked image(s) are used. Remove them.' },
     licence: {
       pass: 'All media licences are confirmed',
-      warn: '{n} image(s) have an unconfirmed or unknown licence',
+      warn: '{n} image(s) have an unconfirmed or unknown licence. Tick the box below to publish anyway.',
     },
-    server: { pass: 'Server validation passed', fail: 'Server validation found {n} problem(s)' },
+    server: {
+      pass: 'Server validation passed',
+      warn: 'Server validation could not run',
+      fail: 'Server validation found {n} problem(s)',
+    },
     protection: { on: 'Content protection is on', off: 'Content protection is off' },
   },
   conflict: {
@@ -285,6 +303,25 @@ export const en = {
     published: 'Pattern published.',
     scheduled: 'Pattern scheduled.',
     unpublished: 'Pattern is a draft again.',
+    archived: 'Pattern archived.',
+    restored: 'Pattern restored to a draft.',
+  },
+  banner: {
+    saveFailed: 'Not saved',
+    saveFailedHint: 'Your changes are still in the editor. Retry before you leave this page.',
+    archived: 'This pattern is archived',
+    archivedBody: 'It is read-only and hidden from readers. Restore it to a draft to edit it.',
+  },
+  lifecycle: {
+    archiveTitle: 'Archive this pattern?',
+    archiveBody:
+      'Readers will no longer see it, exactly as with a draft. Unsaved edits are saved first.',
+    archiveLive: 'It is live now: it disappears from the app as soon as you archive it.',
+    archiveKept:
+      'Its history and readers’ private notes are kept. You can restore it to a draft later.',
+    restoreTitle: 'Restore to a draft?',
+    restoreBody:
+      'The pattern becomes an editable draft again. It stays hidden from readers until you publish it.',
   },
   prototype: {
     media: 'Photos come from the sample library. Uploads are simulated in this build.',
@@ -308,6 +345,9 @@ export const ar: Mirror<typeof en> = {
     preview: 'معاينة على الهاتف',
     schedule: 'جدولة',
     unpublish: 'إلغاء النشر',
+    more: 'المزيد من الإجراءات',
+    archive: 'أرشفة',
+    restore: 'استعادة كمسودة',
   },
   status: {
     new: 'جديد',
@@ -398,6 +438,7 @@ export const ar: Mirror<typeof en> = {
     'pending-confirmation': 'الترخيص قيد التأكيد',
     'licence-check': 'فحص الترخيص',
     blocked: 'محظور',
+    unknown: 'الترخيص غير معروف',
   },
   picker: {
     titleCover: 'اختيار صورة الغلاف',
@@ -411,6 +452,7 @@ export const ar: Mirror<typeof en> = {
     blockedHint: 'لا يمكن استخدام الصور المحظورة.',
     licenseWarning: 'هذا الترخيص غير مؤكد. سيحذّرك النشر منه.',
     insert: 'إدراج الصورة',
+    upload: 'رفع صورة جديدة',
   },
   cover: {
     add: 'إضافة صورة غلاف',
@@ -521,6 +563,15 @@ export const ar: Mirror<typeof en> = {
     scheduleHint: 'يبقى الباترون مسودة حتى الوقت المحدد.',
     scheduleAt: 'النشر في',
     scheduleInvalid: 'اختاري تاريخاً ووقتاً في المستقبل.',
+    ack: 'أدرك أن ترخيص بعض الصور غير مؤكد أو غير معروف، وأريد النشر رغم ذلك.',
+    lookingUp: 'جارٍ فحص ترخيص الصور…',
+    lookupFailed: 'تعذّر فحص ترخيص كل الصور.',
+    serverFailed: 'تعذّر تشغيل فحص المقال في الخادم.',
+    detail: {
+      media: 'الصورة {name}: الترخيص {status}',
+      cover: 'صورة الغلاف مطلوبة',
+      summary: 'الملخص مطلوب',
+    },
     level: { pass: 'تم', warn: 'تنبيه', fail: 'يجب إصلاحه', info: 'ملاحظة' },
     error: {
       content_unsafe:
@@ -543,9 +594,13 @@ export const ar: Mirror<typeof en> = {
     blocked: { pass: 'لا وسائط محظورة', fail: 'تُستخدم {n} صورة محظورة. أزيليها.' },
     licence: {
       pass: 'كل تراخيص الوسائط مؤكدة',
-      warn: '{n} صورة ترخيصها غير مؤكد أو غير معروف',
+      warn: '{n} صورة ترخيصها غير مؤكد أو غير معروف. ضعي علامة في المربع أدناه للنشر رغم ذلك.',
     },
-    server: { pass: 'اجتاز التحقق في الخادم', fail: 'وجد التحقق في الخادم {n} مشكلة' },
+    server: {
+      pass: 'اجتاز التحقق في الخادم',
+      warn: 'تعذّر تشغيل التحقق في الخادم',
+      fail: 'وجد التحقق في الخادم {n} مشكلة',
+    },
     protection: { on: 'حماية المحتوى مفعّلة', off: 'حماية المحتوى متوقفة' },
   },
   conflict: {
@@ -575,6 +630,22 @@ export const ar: Mirror<typeof en> = {
     published: 'تم نشر الباترون.',
     scheduled: 'تمت جدولة الباترون.',
     unpublished: 'عاد الباترون مسودة.',
+    archived: 'تمت أرشفة الباترون.',
+    restored: 'تمت استعادة الباترون كمسودة.',
+  },
+  banner: {
+    saveFailed: 'لم يُحفظ',
+    saveFailedHint: 'تغييراتك ما زالت في المحرر. أعيدي المحاولة قبل مغادرة الصفحة.',
+    archived: 'هذا الباترون مؤرشف',
+    archivedBody: 'للقراءة فقط ومخفي عن القارئات. استعيديه كمسودة لتعديله.',
+  },
+  lifecycle: {
+    archiveTitle: 'أرشفة هذا الباترون؟',
+    archiveBody: 'لن تراه القارئات بعد الآن، تماماً كالمسودة. تُحفظ التعديلات غير المحفوظة أولاً.',
+    archiveLive: 'الباترون منشور الآن: سيختفي من التطبيق فور الأرشفة.',
+    archiveKept: 'يبقى سجله وملاحظات القارئات الخاصة. يمكنك استعادته كمسودة لاحقاً.',
+    restoreTitle: 'استعادة كمسودة؟',
+    restoreBody: 'يعود الباترون مسودة قابلة للتعديل، ويبقى مخفياً عن القارئات حتى تنشريه.',
   },
   prototype: {
     media: 'الصور من مكتبة تجريبية. رفع الصور محاكى في هذا الإصدار.',
