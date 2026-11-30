@@ -254,7 +254,7 @@ describe('Category.cover', () => {
               : value;
           },
         }),
-      } as typeof env;
+      };
       const res = await app.request(
         'http://localhost:8787/api/v1/categories',
         { headers: { 'cf-connecting-ip': '10.7.7.7' } },

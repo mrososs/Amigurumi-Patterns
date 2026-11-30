@@ -8,6 +8,8 @@ export interface Bindings {
   MEDIA?: R2Bucket;
   ENVIRONMENT: string;
   ALLOWED_ORIGINS: string;
+  /** Origins of the admin dashboard only; never includes the mobile app's WebView origins. */
+  ADMIN_ALLOWED_ORIGINS?: string;
   MEDIA_PUBLIC_BASE_URL: string;
   JWT_ISSUER: string;
   JWT_AUDIENCE: string;

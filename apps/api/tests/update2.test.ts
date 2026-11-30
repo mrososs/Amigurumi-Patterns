@@ -274,7 +274,7 @@ describe('reader avatar', () => {
     const bob = await registerReader();
     const res = await putAvatar(alice.token, jpegWithGps(1), 'image/jpeg');
     expect(res.status).toBe(200);
-    const user = (await res.json()) as { avatarMediaId: string | null };
+    const user = await res.json<{ avatarMediaId: string | null }>();
     expect(user.avatarMediaId).toMatch(/^[0-9a-f-]{36}$/);
 
     const mine = await getAvatar(alice.token);

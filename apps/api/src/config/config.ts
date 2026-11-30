@@ -7,6 +7,7 @@ const ConfigSchema = z
   .object({
     environment: z.enum(['local', 'staging', 'production']),
     allowedOrigins: z.array(z.string()),
+    adminOrigins: z.array(z.string()),
     mediaPublicBaseUrl: z.string(),
     jwtIssuer: z.string().min(1),
     jwtAudience: z.string().min(1),
@@ -27,8 +28,19 @@ const ConfigSchema = z
     pushTokenKey: z.string().optional(),
   })
   .superRefine((c, ctx) => {
-    const bad = (path: string, message: string) =>
+    const bad = (path: string, message: string) => {
       ctx.addIssue({ code: 'custom', path: [path], message });
+    };
+    // The admin cookie must never be drivable from the mobile app's WebView origins.
+    for (const origin of c.adminOrigins) {
+      if (
+        /^(capacitor|ionic|file):/.test(origin) ||
+        origin === 'https://localhost' ||
+        origin === '*'
+      ) {
+        bad('ADMIN_ALLOWED_ORIGINS', `ADMIN_ALLOWED_ORIGINS must not contain ${origin}`);
+      }
+    }
     if (c.environment !== 'local' && !c.passwordPepper)
       bad('PASSWORD_PEPPER', 'PASSWORD_PEPPER is required outside local');
     if (c.environment === 'production' && c.rateLimitMultiplier !== 1) {
@@ -70,6 +82,7 @@ export function loadConfig(env: Bindings): AppConfig {
   const parsed = ConfigSchema.parse({
     environment: env.ENVIRONMENT,
     allowedOrigins: list(env.ALLOWED_ORIGINS),
+    adminOrigins: list(env.ADMIN_ALLOWED_ORIGINS),
     mediaPublicBaseUrl: env.MEDIA_PUBLIC_BASE_URL,
     jwtIssuer: env.JWT_ISSUER,
     jwtAudience: env.JWT_AUDIENCE,

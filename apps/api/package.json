@@ -13,7 +13,8 @@
     "cf-typegen": "wrangler types",
     "check:deploy": "node scripts/deploy-guard.mjs staging",
     "deploy:staging": "node scripts/deploy-guard.mjs staging && wrangler deploy --env staging",
-    "smoke:staging": "node scripts/smoke-staging.mjs https://amigurumi-api-staging.amigurumi-patterns.workers.dev"
+    "smoke:staging": "node scripts/smoke-staging.mjs https://amigurumi-api-staging.amigurumi-patterns.workers.dev",
+    "admin:bootstrap": "tsx scripts/admin-bootstrap.ts"
   },
   "dependencies": {
     "@amigurumi/article-schema": "workspace:*",
