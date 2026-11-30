@@ -1,0 +1,101 @@
+// Amigurumi API: Cloudflare Worker configuration.
+//
+// ACCOUNT ISOLATION: this project lives only in the dedicated "Amigurumi Patterns" account.
+// The account id is pinned below and checked by scripts/deploy-guard.mjs before every deploy.
+// NEVER point this file at any other Cloudflare account, database, bucket or secret.
+//
+// Environments are fully separate: nothing is inherited between them except the compatibility settings.
+//   (top level)  local development (`pnpm dev`, miniflare-simulated D1 + R2; never deployed)
+//   staging      amigurumi-api-staging + amigurumi-db-staging (+ amigurumi-media-staging when R2 is enabled)
+//   production   TEMPLATE ONLY. Values are placeholders; the deploy guard refuses to deploy it.
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "amigurumi-api-local",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-11-01",
+  "compatibility_flags": ["nodejs_compat"],
+  "account_id": "4a9ca95c0eee5068eccc796c838997ad",
+  "workers_dev": false,
+  "preview_urls": false,
+  "observability": { "enabled": true },
+  "dev": { "port": 8787, "ip": "127.0.0.1" },
+
+  // ── local ────────────────────────────────────────────────────────────────
+  "vars": {
+    "ENVIRONMENT": "local",
+    "ALLOWED_ORIGINS": "http://localhost:8100,http://localhost:4200,https://localhost,capacitor://localhost",
+    "MEDIA_PUBLIC_BASE_URL": "http://localhost:8787/api/v1/media",
+    "JWT_ISSUER": "amigurumi-api",
+    "JWT_AUDIENCE": "amigurumi-app",
+    "APP_BASE_URL": "http://localhost:8100",
+    "EMAIL_MODE": "outbox",
+  },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "amigurumi-db-local",
+      // Local only: miniflare ignores the id. Real ids appear only inside env.* blocks.
+      "database_id": "00000000-0000-0000-0000-000000000000",
+      "migrations_dir": "../../packages/database/migrations",
+    },
+  ],
+  "r2_buckets": [{ "binding": "MEDIA", "bucket_name": "amigurumi-media-local" }],
+
+  "env": {
+    // ── staging ────────────────────────────────────────────────────────────
+    "staging": {
+      "name": "amigurumi-api-staging",
+      "workers_dev": true,
+      "preview_urls": false,
+      "observability": { "enabled": true },
+      "triggers": { "crons": ["*/5 * * * *"] },
+      "vars": {
+        "ENVIRONMENT": "staging",
+        "ALLOWED_ORIGINS": "http://localhost:8100,http://localhost:4200",
+        "MEDIA_PUBLIC_BASE_URL": "",
+        "JWT_ISSUER": "amigurumi-api-staging",
+        "JWT_AUDIENCE": "amigurumi-app-staging",
+        "APP_BASE_URL": "http://localhost:8100",
+        "EMAIL_MODE": "outbox",
+      },
+      "d1_databases": [
+        {
+          "binding": "DB",
+          "database_name": "amigurumi-db-staging",
+          // Filled in from docs/infrastructure/RESOURCE-INVENTORY.md after the database is created.
+          "database_id": "REPLACE_WITH_STAGING_D1_ID",
+          "migrations_dir": "../../packages/database/migrations",
+        },
+      ],
+      // "r2_buckets": [{ "binding": "MEDIA", "bucket_name": "amigurumi-media-staging" }]
+      //   Add once R2 is enabled on the account (a dashboard step that may need a payment method).
+      //   Until then the media routes answer 503 `unavailable` in staging.
+    },
+
+    // ── production TEMPLATE (not provisioned, never deployed from here yet) ──
+    "production": {
+      "name": "amigurumi-api-production",
+      "workers_dev": false,
+      "observability": { "enabled": true },
+      "triggers": { "crons": ["*/5 * * * *"] },
+      "vars": {
+        "ENVIRONMENT": "production",
+        "ALLOWED_ORIGINS": "REPLACE_WITH_PRODUCTION_ORIGINS",
+        "MEDIA_PUBLIC_BASE_URL": "REPLACE_WITH_PRODUCTION_MEDIA_URL",
+        "JWT_ISSUER": "amigurumi-api",
+        "JWT_AUDIENCE": "amigurumi-app",
+        "APP_BASE_URL": "REPLACE_WITH_PRODUCTION_APP_URL",
+        "EMAIL_MODE": "provider",
+      },
+      "d1_databases": [
+        {
+          "binding": "DB",
+          "database_name": "amigurumi-db-production",
+          "database_id": "REPLACE_WITH_PRODUCTION_D1_ID",
+          "migrations_dir": "../../packages/database/migrations",
+        },
+      ],
+      "r2_buckets": [{ "binding": "MEDIA", "bucket_name": "amigurumi-media-production" }],
+    },
+  },
+}

@@ -1,0 +1,25 @@
+import type { HandlerMap } from '../routes/define.ts';
+import { adminAuthHandlers } from './admin-auth.ts';
+import { adminMediaHandlers } from './admin-media.ts';
+import { adminPatternHandlers } from './admin-patterns.ts';
+import { adminPeopleHandlers } from './admin-people.ts';
+import { adminTaxonomyHandlers } from './admin-taxonomy.ts';
+import { analyticsHandlers } from './analytics.ts';
+import { authHandlers } from './auth.ts';
+import { catalogHandlers } from './catalog.ts';
+import { libraryHandlers } from './library.ts';
+import { notificationHandlers } from './notifications.ts';
+
+/** One entry per feature module; every operation of the contract's route table is implemented in exactly one of them. */
+export const handlers: HandlerMap = {
+  ...authHandlers,
+  ...adminAuthHandlers,
+  ...catalogHandlers,
+  ...libraryHandlers,
+  ...notificationHandlers,
+  ...analyticsHandlers,
+  ...adminPatternHandlers,
+  ...adminTaxonomyHandlers,
+  ...adminMediaHandlers,
+  ...adminPeopleHandlers,
+};
