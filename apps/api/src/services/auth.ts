@@ -9,6 +9,7 @@ import { signAccessToken, randomToken, sha256Hex } from '../security/crypto.ts';
 import { createPasswordHasher } from '../security/password.ts';
 import { nowIso, uuidv7 } from '../utils/ids.ts';
 import { sendEmail } from './email.ts';
+import { asLocale, renderEmail } from './email-templates.ts';
 
 export const ACCESS_TTL_MS = 15 * 60 * 1000;
 export const REFRESH_TTL_MS = 30 * 24 * 60 * 60 * 1000;
@@ -64,8 +65,7 @@ export function createAuth(c: Context<AppEnv>) {
         const link = `${config.appBaseUrl}/reset-password?token=${encodeURIComponent(token)}`;
         await sendEmail(db, config, {
           to: user.email,
-          subject: 'Reset your password',
-          body: `Use this link within 30 minutes: ${link}`,
+          ...renderEmail('reset-password', asLocale((user as { locale?: unknown }).locale), link),
         });
       },
     },
@@ -77,8 +77,7 @@ export function createAuth(c: Context<AppEnv>) {
         const link = `${config.appBaseUrl}/verify-email?token=${encodeURIComponent(token)}`;
         await sendEmail(db, config, {
           to: user.email,
-          subject: 'Verify your email',
-          body: `Open this link to verify your email: ${link}`,
+          ...renderEmail('verify-email', asLocale((user as { locale?: unknown }).locale), link),
         });
       },
     },
