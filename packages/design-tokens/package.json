@@ -1,0 +1,19 @@
+{
+  "name": "@amigurumi/design-tokens",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./tokens.css": "./src/tokens.css"
+  },
+  "scripts": {
+    "typecheck": "vue-tsc -p tsconfig.json --noEmit",
+    "test": "vitest run",
+    "generate": "tsx scripts/generate-css.ts",
+    "generate:check": "tsx scripts/generate-css.ts --check"
+  },
+  "dependencies": {
+    "@amigurumi/article-schema": "workspace:*"
+  }
+}

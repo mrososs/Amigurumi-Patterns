@@ -1,0 +1,20 @@
+{
+  "name": "@amigurumi/api-client",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "vue-tsc -p tsconfig.json --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@amigurumi/article-schema": "workspace:*",
+    "@amigurumi/contracts": "workspace:*",
+    "@tanstack/vue-query": "^5.108.4",
+    "vue": "^3.5.46",
+    "zod": "^4.6.7"
+  }
+}
