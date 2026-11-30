@@ -16,7 +16,7 @@ import {
 export type Target = 'local' | 'staging';
 
 export const API_ORIGIN: Record<Target, string> = {
-  local: 'http://localhost:8787',
+  local: process.env.E2E_LOCAL_API ?? 'http://localhost:8788',
   staging: 'https://amigurumi-api-staging.amigurumi-patterns.workers.dev',
 };
 

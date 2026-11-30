@@ -18,7 +18,7 @@ import { defineConfig } from '@playwright/test';
  */
 const target = process.env.E2E_TARGET === 'staging' ? 'staging' : 'local';
 const API = {
-  local: 'http://localhost:8787',
+  local: process.env.E2E_LOCAL_API ?? 'http://localhost:8788',
   staging: 'https://amigurumi-api-staging.amigurumi-patterns.workers.dev',
 }[target];
 const channel = process.env.E2E_CHANNEL ?? 'msedge';

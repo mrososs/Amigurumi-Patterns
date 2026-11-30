@@ -23,7 +23,7 @@ import {
   shot,
   spaGoto,
 } from '../../helpers/page';
-import { readerScrollRatio, scrollReader, selectInParagraph } from '../../helpers/reader';
+import { readerScrollRatio, scrollReader, selectInParagraph, tap } from '../../helpers/reader';
 
 /**
  * Reader journey against the REAL API (local Worker or staging; see playwright.live.config.ts).
@@ -89,18 +89,16 @@ test('reader: register, read, save, highlight, note, progress, reload, persisten
     await selectInParagraph(page, 0);
     const toolbar = page.getByRole('toolbar');
     await expect(toolbar).toBeVisible();
-    await toolbar
-      .getByRole('button', { name: exact(label(locale, 'reader.selection.highlight')) })
-      .click();
+    await tap(page, toolbar.getByRole('button', { name: exact(label(locale, 'reader.selection.highlight')) }));
     await expect(page.locator('.ag-article mark.ag-annotation')).toHaveCount(marksBefore + 1);
+    // the app closes the toolbar and clears the selection after saving; a person waits for that before selecting again
+    await expect(toolbar).toBeHidden();
 
     // ── 6. sticky note ──────────────────────────────────────────────────────
     const noteText = `e2e note ${Date.now().toString(36)}`;
     await selectInParagraph(page, 0);
     await expect(toolbar).toBeVisible();
-    await toolbar
-      .getByRole('button', { name: exact(label(locale, 'reader.selection.addNote')) })
-      .click();
+    await tap(page, toolbar.getByRole('button', { name: exact(label(locale, 'reader.selection.addNote')) }));
     await page.locator('textarea').first().fill(noteText);
     await page.getByRole('button', { name: exact(label(locale, 'reader.note.save')) }).click();
     await expect(page.locator('.ag-article mark.ag-annotation')).toHaveCount(marksBefore + 2);
@@ -191,7 +189,7 @@ test('reader: unauthenticated and bad-credential states are real', async ({ page
   await page.locator('input[type="password"]').fill('definitely-wrong-password');
   await page.locator('input[type="password"]').press('Enter');
   await expect(
-    page.getByText(label(locale, 'errors.unauthenticated'), { exact: false }).first(),
+    page.getByText(label(locale, 'auth.errors.invalidCredentials'), { exact: false }).first(),
   ).toBeVisible({
     timeout: 20_000,
   });
