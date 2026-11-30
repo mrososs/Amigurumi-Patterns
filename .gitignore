@@ -1,4 +1,45 @@
+# dependencies & build output
 node_modules/
+dist/
+coverage/
+.turbo/
+.vite/
+*.tsbuildinfo
+
+# environment & secrets — never commit
 .env
 .env.*
 !.env.example
+.dev.vars
+.dev.vars.*
+!.dev.vars.example
+*.pem
+*.key
+*.p12
+*.keystore
+*.jks
+google-services.json
+GoogleService-Info.plist
+
+# test artefacts
+playwright-report/
+test-results/
+blob-report/
+
+# Cloudflare / wrangler local state
+.wrangler/
+
+# Capacitor native projects are generated in a dedicated later task
+apps/mobile/android/
+apps/mobile/ios/
+
+# Client photographs and brand files whose licence is still unconfirmed.
+# Kept locally only; see docs/design/ASSETS.md for the tracked manifest.
+assets-private/
+
+# OS / editor
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/*
+!.vscode/extensions.json

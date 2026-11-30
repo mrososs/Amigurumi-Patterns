@@ -1,0 +1,9 @@
+node_modules
+dist
+coverage
+.turbo
+pnpm-lock.yaml
+docs/integration/openapi.yaml
+assets-private
+playwright-report
+test-results

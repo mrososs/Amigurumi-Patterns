@@ -1,0 +1,11 @@
+{
+  "name": "@amigurumi/admin",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Vue admin dashboard with Tiptap editor (Track A).",
+  "scripts": {
+    "dev": "node ../../scripts/not-implemented.mjs admin feat/frontend-foundation",
+    "typecheck": "tsc -p tsconfig.json"
+  }
+}

@@ -1,0 +1,11 @@
+{
+  "name": "@amigurumi/api",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Cloudflare Workers API (Track B).",
+  "scripts": {
+    "dev": "node ../../scripts/not-implemented.mjs api feat/cloudflare-backend",
+    "typecheck": "tsc -p tsconfig.json"
+  }
+}

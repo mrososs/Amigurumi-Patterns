@@ -1,0 +1,17 @@
+{
+  "name": "@amigurumi/article-schema",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Versioned, Tiptap-compatible article document schema, sanitising validation and annotation anchors.",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "zod": "^4.6.7"
+  }
+}

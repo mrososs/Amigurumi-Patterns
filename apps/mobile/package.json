@@ -1,0 +1,11 @@
+{
+  "name": "@amigurumi/mobile",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Ionic Vue + Capacitor reader app (Track A).",
+  "scripts": {
+    "dev": "node ../../scripts/not-implemented.mjs mobile feat/frontend-foundation",
+    "typecheck": "tsc -p tsconfig.json"
+  }
+}

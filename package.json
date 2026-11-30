@@ -1,0 +1,38 @@
+{
+  "name": "amigurumi-platform",
+  "private": true,
+  "type": "module",
+  "version": "0.0.0",
+  "packageManager": "pnpm@10.34.9",
+  "engines": {
+    "node": ">=22.13.0"
+  },
+  "scripts": {
+    "build": "turbo run build",
+    "typecheck": "turbo run typecheck",
+    "test": "turbo run test",
+    "lint": "eslint .",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "contracts:generate": "pnpm --filter @amigurumi/contracts openapi:generate",
+    "contracts:check": "pnpm --filter @amigurumi/contracts openapi:check",
+    "check": "pnpm format:check && pnpm lint && pnpm typecheck && pnpm test && pnpm contracts:check",
+    "dev:mobile": "pnpm --filter @amigurumi/mobile dev",
+    "dev:admin": "pnpm --filter @amigurumi/admin dev",
+    "dev:api": "pnpm --filter @amigurumi/api dev",
+    "dev:design": "pnpm --filter @amigurumi/ui --if-present dev"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "@types/node": "^24.19.4",
+    "eslint": "^10.16.0",
+    "eslint-config-prettier": "^10.1.9",
+    "globals": "^17.14.0",
+    "prettier": "^3.10.1",
+    "tsx": "^4.23.15",
+    "turbo": "^2.11.13",
+    "typescript": "~6.0.3",
+    "typescript-eslint": "^8.74.0",
+    "vitest": "^5.1.2"
+  }
+}

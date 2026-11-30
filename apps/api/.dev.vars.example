@@ -1,0 +1,12 @@
+# Local Worker variables. Copy to `.dev.vars` (git-ignored). Values below are placeholders for LOCAL use only.
+# Names and meaning: docs/integration/ENVIRONMENT-VARIABLES.md
+
+ENVIRONMENT=local
+ALLOWED_ORIGINS=http://localhost:8100,http://localhost:4200,https://localhost,capacitor://localhost
+MEDIA_PUBLIC_BASE_URL=http://localhost:8787/media
+JWT_ISSUER=amigurumi-api
+JWT_AUDIENCE=amigurumi-app
+
+# Generate your own random values locally, e.g. `openssl rand -base64 48`
+JWT_SIGNING_KEY=replace-me-locally
+ADMIN_SESSION_PEPPER=replace-me-locally
