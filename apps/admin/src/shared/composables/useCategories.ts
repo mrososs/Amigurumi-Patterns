@@ -1,6 +1,5 @@
 import { computed } from 'vue';
 import { useApiQuery } from '@amigurumi/api-client';
-import type { Category } from '@amigurumi/contracts';
 import { useFormat } from './useFormat.ts';
 
 /** Categories (public catalogue route) with names in the interface language, for filters and table cells. */

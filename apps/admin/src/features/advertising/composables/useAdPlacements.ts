@@ -1,7 +1,7 @@
 import { computed, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useApiMutation, useApiQuery, useInvalidate } from '@amigurumi/api-client';
-import type { AdPlacement, AdSlot } from '@amigurumi/contracts';
+import type { AdSlot } from '@amigurumi/contracts';
 import { useErrorText } from '../../../shared/composables/useErrorText.ts';
 import { useToast } from '../../../shared/composables/useToast.ts';
 import {
