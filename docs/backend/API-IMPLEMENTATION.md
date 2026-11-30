@@ -1,6 +1,6 @@
 # API implementation
 
-`apps/api`: Cloudflare Worker, Hono, D1 via Drizzle, Better Auth, R2. Implements **all 80 operations** of `packages/contracts/src/routes.ts` (a test fails if one is missing).
+`apps/api`: Cloudflare Worker, Hono, D1 via Drizzle, Better Auth, R2. Implements **all 92 operations** of `packages/contracts/src/routes.ts` (a test fails if one is missing; 3 of them carry raw image bytes and are mounted in `modules/raw.ts`: `getMedia`, `adminUploadMediaContent`, `uploadMyAvatar`/`getMyAvatar`).
 
 ## Request pipeline
 
@@ -69,3 +69,19 @@ The route table makes handlers type-safe: a handler's `params`, `query`, `body` 
 ## Tests
 
 `apps/api/tests`: 128 integration tests running **inside workerd** (the Workers runtime) with real D1 and R2 provided by miniflare, applying the committed migrations. They call the real app with real requests. See SECURITY-REVIEW.md for what they cover. They are local integration tests, not staging tests.
+
+## Contract update 1 and 2: behaviour of the new fields (server side)
+
+| Field / operation                                           | Behaviour                                                                                                                                                                                                                                                                                                                 |
+| ----------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `MediaRef.licenseStatus`                                    | the **stored** licence of the asset (`confirmed`, `pending-confirmation`, `blocked`). Never defaults to confirmed; an unknown value is reported as it is. Omitted only where the contract allows.                                                                                                                         |
+| `PatternDetail.favorited`                                   | present **only for an authenticated reader** and only about that reader; omitted for anonymous requests. Personalised responses are `private, no-store` with `Vary: Authorization, Cookie`; anonymous ones stay publicly cacheable with an `ETag`, so one reader's state can never reach another through a shared cache.  |
+| `Category.cover`                                            | the image the editor set as the category's cover (`categories.cover_media_id`), resolved for all categories with one batched query (no N+1). Only assets in state `ready` are returned, and category covers are public media (served with the public caching policy); `null` when none is set or the asset is unfinished. |
+| `designer.url`, `credits[].url`                             | `http`/`https` only (contract tightening). Staging was checked: 4 patterns, no other scheme stored.                                                                                                                                                                                                                       |
+| `GET /media/{id}`                                           | see `MEDIA.md` (ETag/304, public vs private caching).                                                                                                                                                                                                                                                                     |
+| `POST /admin/patterns/{id}/archive`                         | status `archived`, withdraws it from the public catalogue immediately; restorable by publishing again.                                                                                                                                                                                                                    |
+| `GET/PATCH /admin/settings`, `PUT /admin/featured-patterns` | settings are validated; featured patterns must be published and are returned in the editor's order.                                                                                                                                                                                                                       |
+| `POST /admin/auth/change-password`                          | requires the current password; revokes the administrator's other sessions.                                                                                                                                                                                                                                                |
+| Publication gate                                            | server-side: `blocked` licence never publishes; production also requires `confirmed`.                                                                                                                                                                                                                                     |
+
+Deferred by decision: bulk admin actions (not essential).

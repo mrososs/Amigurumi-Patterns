@@ -39,7 +39,27 @@ export const ROUTE_LIMITS: Record<string, readonly [number, number]> = {
   refresh: [60, 3600],
   forgotPassword: [3, 3600],
   resetPassword: [10, 3600],
+  verifyEmail: [20, 3600],
+  resendVerification: [3, 3600],
   adminLogin: [5, 900],
+  adminChangePassword: [5, 900],
   ingestAnalytics: [120, 60],
   adminCreateMediaUpload: [60, 3600],
+  adminUploadMediaContent: [120, 3600],
+  uploadMyAvatar: [20, 3600],
 };
+
+/**
+ * Applies the per-IP limit of an operation. `RATE_LIMIT_MULTIPLIER` (staging only, validated to be 1 in production)
+ * scales this limit so repeatable smoke tests do not need the limiter cleared. Per-account limits are never scaled.
+ */
+export async function applyRouteLimit(c: Context<AppEnv>, operationId: string): Promise<void> {
+  const limit = ROUTE_LIMITS[operationId];
+  if (!limit) return;
+  await enforceLimit(
+    c,
+    `${operationId}:ip:${clientIp(c)}`,
+    limit[0] * c.var.config.rateLimitMultiplier,
+    limit[1],
+  );
+}

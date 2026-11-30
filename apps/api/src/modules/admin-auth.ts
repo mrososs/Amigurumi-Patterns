@@ -1,4 +1,4 @@
-import { eq } from 'drizzle-orm';
+import { and, eq, isNull, ne } from 'drizzle-orm';
 import { setCookie } from 'hono/cookie';
 import { adminSessions, adminUsers } from '@amigurumi/database';
 import type { AdminUser, Session } from '@amigurumi/contracts';
@@ -7,7 +7,7 @@ import { randomToken, sha256Hex } from '../security/crypto.ts';
 import { createPasswordHasher } from '../security/password.ts';
 import { enforceLimit } from '../security/rate-limit.ts';
 import { audit } from '../services/audit.ts';
-import { notFound, unauthenticated } from '../utils/errors.ts';
+import { notFound, unauthenticated, validationFailed } from '../utils/errors.ts';
 import { nowIso, uuidFromHex } from '../utils/ids.ts';
 import { requireAdmin, type HandlerMap } from '../routes/define.ts';
 
@@ -44,7 +44,7 @@ export const adminAuthHandlers: HandlerMap = {
     const email = body.email.toLowerCase();
     await enforceLimit(c, `adminLogin:acct:${await sha256Hex(email)}`, 5, 900);
 
-    const hasher = createPasswordHasher(config.passwordIterations);
+    const hasher = createPasswordHasher(config.passwordIterations, config.passwordPepper);
     const [admin] = await db.select().from(adminUsers).where(eq(adminUsers.email, email)).limit(1);
     const valid = await hasher.verify({
       hash: admin?.passwordHash ?? DUMMY_HASH,
@@ -52,6 +52,13 @@ export const adminAuthHandlers: HandlerMap = {
     });
     if (!admin || !valid || admin.status !== 'active')
       throw unauthenticated('Invalid email or password');
+    if (hasher.needsUpgrade(admin.passwordHash)) {
+      // e.g. an administrator created by the bootstrap command (which never sees the secret pepper): re-hash with it now.
+      await db
+        .update(adminUsers)
+        .set({ passwordHash: await hasher.hash(body.password) })
+        .where(eq(adminUsers.id, admin.id));
+    }
 
     const cookieValue = randomToken(32);
     const now = Date.now();
@@ -79,6 +86,43 @@ export const adminAuthHandlers: HandlerMap = {
       admin: toAdminUser({ ...admin, lastLoginAt: sessionRow.lastUsedAt }),
       session: toSession(sessionRow, true),
     };
+  },
+
+  async adminChangePassword({ c, db, config, admin, body }) {
+    const principal = requireAdmin({ admin });
+    // A stolen session must not be able to guess the current password: limit per administrator as well.
+    await enforceLimit(c, `adminChangePassword:acct:${principal.adminId}`, 5, 900);
+    const hasher = createPasswordHasher(config.passwordIterations, config.passwordPepper);
+    const [row] = await db
+      .select()
+      .from(adminUsers)
+      .where(eq(adminUsers.id, principal.adminId))
+      .limit(1);
+    if (
+      !row ||
+      !(await hasher.verify({ hash: row.passwordHash, password: body.currentPassword }))
+    ) {
+      throw validationFailed('The current password is incorrect', [
+        { path: 'currentPassword', message: 'Incorrect' },
+      ]);
+    }
+    await db
+      .update(adminUsers)
+      .set({ passwordHash: await hasher.hash(body.newPassword) })
+      .where(eq(adminUsers.id, principal.adminId));
+    // Every OTHER session of this administrator ends; the one making the change continues.
+    await db
+      .update(adminSessions)
+      .set({ revokedAt: nowIso() })
+      .where(
+        and(
+          eq(adminSessions.adminId, principal.adminId),
+          ne(adminSessions.id, principal.sessionId),
+          isNull(adminSessions.revokedAt),
+        ),
+      );
+    await audit(c, principal.adminId, 'admin.change_password', 'admin_user', principal.adminId);
+    return { ok: true as const };
   },
 
   async adminLogout({ c, db, admin }) {

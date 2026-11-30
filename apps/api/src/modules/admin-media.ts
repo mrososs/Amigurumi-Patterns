@@ -43,6 +43,10 @@ export const adminMediaHandlers: HandlerMap = {
       eq(mediaAssets.state, 'ready'),
       query.license ? eq(mediaAssets.licenseStatus, query.license) : undefined,
       query.search ? like(mediaAssets.fileName, `%${query.search}%`) : undefined,
+      query.unused
+        ? sql`not exists (select 1 from pattern_media pm where pm.media_id = ${mediaAssets.id})
+            and not exists (select 1 from categories c where c.cover_media_id = ${mediaAssets.id})`
+        : undefined,
     );
     const [count] = await db
       .select({ n: sql<number>`count(*)` })

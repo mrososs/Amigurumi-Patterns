@@ -488,6 +488,73 @@ if (process.env.SMOKE_ADMIN_EMAIL && process.env.SMOKE_ADMIN_PASSWORD) {
   }
 }
 
+// ── Contract update 2 (only when the deployed Worker already contains it) ───
+// Feature-detected, so this script stays usable against an older deployment. Rate limits are never cleared: every run uses
+// fresh random accounts, and the staging environment scales per-IP limits (RATE_LIMIT_MULTIPLIER) instead.
+const update2 = (await call('/api/v1/admin/settings')).status === 401; // 404 on a Worker without update 2
+if (!update2) {
+  console.log(
+    'SKIP  contract update 2 checks: the deployed Worker predates update 2 (deploy first)',
+  );
+} else {
+  const PNG = Buffer.from(
+    'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==',
+    'base64',
+  );
+  check(
+    'avatar is private: anonymous read → 401',
+    (await call('/api/v1/me/avatar')).status === 401,
+  );
+  const put = await fetch(base + '/api/v1/me/avatar', {
+    method: 'PUT',
+    headers: { authorization: 'Bearer ' + a.token, 'content-type': 'image/png' },
+    body: PNG,
+  });
+  check('reader can upload an avatar', put.status === 200, 'status ' + put.status);
+  const got = await fetch(base + '/api/v1/me/avatar', {
+    headers: { authorization: 'Bearer ' + a.token },
+  });
+  check(
+    'owner reads the avatar with private, no-store caching',
+    got.status === 200 && got.headers.get('cache-control') === 'private, no-store',
+  );
+  check(
+    'reader B cannot read reader A’s avatar',
+    (await fetch(base + '/api/v1/me/avatar', { headers: { authorization: 'Bearer ' + b.token } }))
+      .status === 404,
+  );
+  check(
+    'a non-image body is rejected',
+    (
+      await fetch(base + '/api/v1/me/avatar', {
+        method: 'PUT',
+        headers: { authorization: 'Bearer ' + a.token, 'content-type': 'image/png' },
+        body: Buffer.from('not an image at all'),
+      })
+    ).status === 400,
+  );
+  check(
+    'email verification rejects an invalid token',
+    (await call('/api/v1/auth/verify-email', { method: 'POST', json: { token: 'x'.repeat(24) } }))
+      .status === 400,
+  );
+  check(
+    'password shorter than 10 is rejected at registration',
+    (
+      await call('/api/v1/auth/register', {
+        method: 'POST',
+        json: {
+          email: email('short'),
+          password: 'only9char',
+          displayName: 'S',
+          locale: 'en',
+          acceptedTerms: true,
+        },
+      })
+    ).status === 400,
+  );
+}
+
 // ── Cleanup: account deletion is itself a test ────────────────────────────
 for (const [label, u] of [
   ['A', a],

@@ -9,6 +9,7 @@ import { signAccessToken, randomToken, sha256Hex } from '../security/crypto.ts';
 import { createPasswordHasher } from '../security/password.ts';
 import { nowIso, uuidv7 } from '../utils/ids.ts';
 import { sendEmail } from './email.ts';
+import { asLocale, renderEmail } from './email-templates.ts';
 
 export const ACCESS_TTL_MS = 15 * 60 * 1000;
 export const REFRESH_TTL_MS = 30 * 24 * 60 * 60 * 1000;
@@ -21,7 +22,7 @@ export const BA_BASE_PATH = '/api/v1/_ba';
  */
 export function createAuth(c: Context<AppEnv>) {
   const { config, db } = c.var;
-  const hasher = createPasswordHasher(config.passwordIterations);
+  const hasher = createPasswordHasher(config.passwordIterations, config.passwordPepper);
   const origin = new URL(c.req.url).origin;
 
   return betterAuth({
@@ -41,6 +42,8 @@ export function createAuth(c: Context<AppEnv>) {
         locale: { type: 'string', required: false, defaultValue: 'ar', input: true },
         status: { type: 'string', required: false, defaultValue: 'active', input: false },
         avatarMediaId: { type: 'string', required: false, input: false },
+        // The moment the address was verified (Better Auth itself only keeps a boolean). Filled by the hook below.
+        emailVerifiedAt: { type: 'date', required: false, input: false },
       },
     },
     session: { modelName: 'sessions', expiresIn: REFRESH_TTL_MS / 1000 },
@@ -62,20 +65,33 @@ export function createAuth(c: Context<AppEnv>) {
         const link = `${config.appBaseUrl}/reset-password?token=${encodeURIComponent(token)}`;
         await sendEmail(db, config, {
           to: user.email,
-          subject: 'Reset your password',
-          body: `Use this link within 30 minutes: ${link}`,
+          ...renderEmail('reset-password', asLocale((user as { locale?: unknown }).locale), link),
         });
       },
     },
     emailVerification: {
       sendOnSignUp: true,
       expiresIn: 24 * 60 * 60,
-      sendVerificationEmail: async ({ user, url }) => {
+      sendVerificationEmail: async ({ user, token }) => {
+        // The link opens the mobile app (deep link); the app posts the token to POST /auth/verify-email.
+        const link = `${config.appBaseUrl}/verify-email?token=${encodeURIComponent(token)}`;
         await sendEmail(db, config, {
           to: user.email,
-          subject: 'Verify your email',
-          body: `Open this link to verify your email: ${url}`,
+          ...renderEmail('verify-email', asLocale((user as { locale?: unknown }).locale), link),
         });
+      },
+    },
+    databaseHooks: {
+      user: {
+        update: {
+          // Record WHEN the address was verified, instead of deriving it from an unrelated column.
+          before: (data) =>
+            Promise.resolve(
+              data.emailVerified === true
+                ? { data: { ...data, emailVerifiedAt: new Date() } }
+                : { data },
+            ),
+        },
       },
     },
     advanced: {
@@ -83,6 +99,20 @@ export function createAuth(c: Context<AppEnv>) {
       ipAddress: { ipAddressHeaders: ['cf-connecting-ip'] },
     },
     rateLimit: { enabled: false }, // routes use our own D1 limiter
+    // Better Auth logs failed queries together with their parameters (email addresses, names). Replace its logger with
+    // one that emits only the level and the first line of the message: never the extra arguments.
+    logger: {
+      level: 'error',
+      log: (level, message) => {
+        console.error(
+          JSON.stringify({
+            level,
+            msg: 'better_auth',
+            message: String(message).split('\n')[0]?.slice(0, 120),
+          }),
+        );
+      },
+    },
   });
 }
 
@@ -96,8 +126,7 @@ export function toUser(row: typeof users.$inferSelect): User {
     avatarMediaId: row.avatarMediaId,
     locale: row.locale,
     status: row.status,
-    // Better Auth stores a boolean; the contract wants a timestamp. updatedAt is the closest recorded moment.
-    emailVerifiedAt: row.emailVerified ? row.updatedAt.toISOString() : null,
+    emailVerifiedAt: row.emailVerifiedAt?.toISOString() ?? null,
     createdAt: row.createdAt.toISOString(),
   };
 }

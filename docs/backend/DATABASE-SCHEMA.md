@@ -63,3 +63,14 @@ Process: edit schema → `pnpm --filter @amigurumi/database generate` → apply 
 ## Deviations from DATA-MODEL.md
 
 Added: `pattern_media`, `notification_deliveries`, `app_settings`, `audit_logs`, `email_outbox`, `rate_limits`. Changed: Better Auth tables are plural and use integer timestamps; `highlights`/`sticky_notes` FKs are `RESTRICT` instead of cascading from patterns; `pattern_articles.search_text` normalised for search; `patterns.view_count/completion_count` denormalised counters. The brief's "pattern categories" join table is **not** created because the contract defines one category per pattern.
+
+## Migration `0001_email_verified_avatars_push.sql` (additive)
+
+| Change                                                                                | Purpose                                                           |
+| ------------------------------------------------------------------------------------- | ----------------------------------------------------------------- |
+| `users.email_verified_at`                                                             | real verification time (replaces the approximation)               |
+| `user_avatars` (`id`, `user_id` unique, `r2_key`, `mime_type`, `bytes`, `created_at`) | private reader avatars, cascade-deleted with the user             |
+| `devices.token_ciphertext`                                                            | AES-GCM ciphertext of the push token; null until push is approved |
+| `reminder_runs` (`reminder_id`, `fire_key`) primary key                               | de-duplicates reminder deliveries across overlapping cron runs    |
+
+Apply to staging **before** deploying the new Worker (`wrangler d1 migrations apply amigurumi-db-staging --env staging --remote`, after a Time Travel bookmark). Existing rows are untouched.

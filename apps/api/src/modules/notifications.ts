@@ -5,6 +5,7 @@ import { sha256Hex } from '../security/crypto.ts';
 import { requireAdmin, requireUser, type HandlerMap } from '../routes/define.ts';
 import { audit } from '../services/audit.ts';
 import { fanOutNotification } from '../services/notify.ts';
+import { encryptToken } from '../services/push.ts';
 import { conflict, notFound, validationFailed } from '../utils/errors.ts';
 import { nowIso, uuidv7 } from '../utils/ids.ts';
 import type { Db } from '../db/client.ts';
@@ -132,21 +133,31 @@ export const notificationHandlers: HandlerMap = {
   },
 
   /** Stores only a hash of the push token until push delivery is authorised. */
-  async registerDevice({ db, user, body }) {
+  async registerDevice({ db, config, user, body }) {
     const { userId } = requireUser({ user });
     const tokenHash = await sha256Hex(body.token);
+    // The raw token is kept (encrypted) only once push delivery is switched on and a key exists.
+    const tokenCiphertext =
+      config.pushDeliveryEnabled && config.pushTokenKey
+        ? await encryptToken(body.token, config.pushTokenKey)
+        : null;
     await db
       .insert(devices)
       .values({
         userId,
         platform: body.platform,
         tokenHash,
+        tokenCiphertext,
         locale: body.locale,
         updatedAt: nowIso(),
       })
       .onConflictDoUpdate({
         target: [devices.userId, devices.tokenHash],
-        set: { locale: body.locale, updatedAt: nowIso() },
+        set: {
+          locale: body.locale,
+          updatedAt: nowIso(),
+          ...(tokenCiphertext ? { tokenCiphertext } : {}),
+        },
       });
     await db.run(sql`
       delete from devices where user_id = ${userId} and token_hash not in

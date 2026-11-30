@@ -71,7 +71,7 @@ export function assertAdminCsrf(c: Context<AppEnv>): void {
     throw forbidden('Missing X-Amigurumi-Client header');
   }
   const origin = c.req.header('origin');
-  if (origin !== undefined && !c.var.config.allowedOrigins.includes(origin)) {
+  if (origin !== undefined && !c.var.config.adminOrigins.includes(origin)) {
     throw forbidden('Origin not allowed');
   }
 }

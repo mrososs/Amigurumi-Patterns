@@ -1,10 +1,15 @@
 import type { Context, Hono } from 'hono';
 import type { ContentfulStatusCode } from 'hono/utils/http-status';
 import type { ZodError, z } from 'zod';
-import { routes, type OperationId, type RouteDef } from '@amigurumi/contracts';
+import {
+  routes,
+  type JsonOperationId,
+  type OperationId,
+  type RouteDef,
+} from '@amigurumi/contracts';
 import type { AppEnv } from '../env.ts';
 import { authenticateAdmin, assertAdminCsrf } from '../security/admin-session.ts';
-import { ROUTE_LIMITS, clientIp, enforceLimit } from '../security/rate-limit.ts';
+import { applyRouteLimit } from '../security/rate-limit.ts';
 import { authenticateUser } from '../security/user-session.ts';
 import { ApiException, validationFailed, type ErrorDetail } from '../utils/errors.ts';
 import type { Ctx, Handler, HandlerMap } from './define.ts';
@@ -53,16 +58,16 @@ function successStatus(route: RouteDef): number {
  */
 export function registerRoutes(app: Hono<AppEnv>, handlers: HandlerMap): void {
   for (const route of routes as readonly RouteDef[]) {
-    const handler = handlers[route.operationId as OperationId] as Handler<OperationId> | undefined;
+    if (route.raw) continue; // image-byte operations are mounted by modules/raw.ts
+    const handler = handlers[route.operationId as JsonOperationId] as
+      Handler<OperationId> | undefined;
     const path = `/api/v1${route.path.replace(/\{(\w+)\}/g, ':$1')}`;
     const status = successStatus(route);
 
     app.on(route.method.toUpperCase(), path, async (c) => {
       c.header('Cache-Control', 'no-store');
 
-      const limit = ROUTE_LIMITS[route.operationId];
-      if (limit)
-        await enforceLimit(c, `${route.operationId}:ip:${clientIp(c)}`, limit[0], limit[1]);
+      await applyRouteLimit(c, route.operationId);
 
       let user: Ctx<OperationId>['user'];
       let admin: Ctx<OperationId>['admin'];
@@ -75,6 +80,16 @@ export function registerRoutes(app: Hono<AppEnv>, handlers: HandlerMap): void {
         c.set('principal', admin);
       } else if (route.operationId === 'adminLogin') {
         assertAdminCsrf(c);
+      }
+      // Public routes may personalise for a signed-in reader (e.g. PatternDetail.favorited). A missing or invalid
+      // token simply means "anonymous": it never turns a public read into an error.
+      if (route.auth.kind === 'public' && c.req.header('authorization')) {
+        try {
+          user = await authenticateUser(c);
+          c.set('principal', user);
+        } catch {
+          user = undefined;
+        }
       }
 
       if (!handler)

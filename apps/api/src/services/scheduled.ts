@@ -3,12 +3,16 @@ import {
   adminSessions,
   analyticsEvents,
   broadcasts,
+  mediaAssets,
   patterns,
   rateLimits,
 } from '@amigurumi/database';
 import { createDb } from '../db/client.ts';
 import type { Bindings } from '../env.ts';
+import { loadConfig } from '../config/config.ts';
 import { sendBroadcast } from '../modules/notifications.ts';
+import { createFcmClient, dispatchPush } from './push.ts';
+import { runReminders } from './reminders.ts';
 import { fanOutNotification } from './notify.ts';
 import { nowIso } from '../utils/ids.ts';
 
@@ -57,6 +61,31 @@ export async function runScheduled(env: Bindings): Promise<void> {
     if (claimed.length > 0) await sendBroadcast(db, row);
   }
 
+  // Reminder notifications and push delivery. Both stay off until push delivery is approved and configured; until then
+  // reminders remain local notifications scheduled by the app itself.
+  const config = loadConfig(env);
+  let pushed = 0;
+  if (config.pushDeliveryEnabled && config.fcmServiceAccount) {
+    await runReminders(db);
+    pushed = (await dispatchPush(db, config, createFcmClient(config.fcmServiceAccount))).sent;
+  }
+
+  // Abandoned uploads: a "pending" asset that was never completed within an hour is deleted with its file.
+  const stale = await db
+    .select({ id: mediaAssets.id, key: mediaAssets.r2Key })
+    .from(mediaAssets)
+    .where(
+      and(
+        eq(mediaAssets.state, 'pending'),
+        lt(mediaAssets.createdAt, new Date(Date.now() - 3_600_000).toISOString()),
+      ),
+    )
+    .limit(50);
+  for (const asset of stale) {
+    await env.MEDIA?.delete(asset.key);
+    await db.delete(mediaAssets).where(eq(mediaAssets.id, asset.id));
+  }
+
   // Housekeeping.
   await db
     .delete(rateLimits)
@@ -73,6 +102,7 @@ export async function runScheduled(env: Bindings): Promise<void> {
       msg: 'scheduled_run',
       published: due.length,
       broadcasts: dueBroadcasts.length,
+      pushed,
     }),
   );
 }

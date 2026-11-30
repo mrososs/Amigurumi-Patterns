@@ -57,17 +57,18 @@ GitHub Actions needs no secrets for build, lint, typecheck and test. Playwright 
 
 ## Update 2 additions (Worker)
 
-| Name                         | Kind           | Purpose                                                                                                                                                    |
-| ---------------------------- | -------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `BETTER_AUTH_SECRET`         | **secret**     | Better Auth internal signing/encryption (≥ 32 characters)                                                                                                  |
-| `PASSWORD_PEPPER`            | **secret**     | Keyed pre-hash of passwords (≥ 32 characters). Required outside `local`; rotating it invalidates every password, so treat it as permanent                  |
-| `PASSWORD_PBKDF2_ITERATIONS` | var (optional) | Default 100 000 (the Workers maximum)                                                                                                                      |
-| `RATE_LIMIT_MULTIPLIER`      | var (optional) | Integer 1–10 multiplying per-IP limits. **Must be 1 in production** (validated). Used in staging so repeatable smoke tests do not need the limiter cleared |
-| `EMAIL_MODE`                 | var            | `outbox` (default) or `resend`                                                                                                                             |
-| `EMAIL_DELIVERY_ENABLED`     | var            | `true` only after sender, key and recipients are approved. Default `false` (messages are queued, not sent)                                                 |
-| `EMAIL_FROM`                 | var            | verified sender address                                                                                                                                    |
-| `EMAIL_ALLOWED_RECIPIENTS`   | var            | comma-separated addresses or `@domain` patterns; **mandatory outside production** so test mail cannot reach real people                                    |
-| `RESEND_API_KEY`             | **secret**     | Resend API key                                                                                                                                             |
-| `PUSH_DELIVERY_ENABLED`      | var            | `true` only after Firebase credentials and a test recipient are approved. Default `false`                                                                  |
-| `FCM_SERVICE_ACCOUNT`        | **secret**     | Firebase service-account JSON                                                                                                                              |
-| `PUSH_TOKEN_KEY`             | **secret**     | 32-byte key (base64) used to encrypt stored push tokens                                                                                                    |
+| Name                         | Kind           | Purpose                                                                                                                                                                       |
+| ---------------------------- | -------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `BETTER_AUTH_SECRET`         | **secret**     | Better Auth internal signing/encryption (≥ 32 characters)                                                                                                                     |
+| `ADMIN_ALLOWED_ORIGINS`      | var            | dashboard origin(s) allowed to drive the admin cookie (CSRF Origin check and credentialed CORS). Local: `http://localhost:4200`. Never the mobile app origins; `*` is refused |
+| `PASSWORD_PEPPER`            | **secret**     | Keyed pre-hash of passwords (≥ 32 characters). Required outside `local`; rotating it invalidates every password, so treat it as permanent                                     |
+| `PASSWORD_PBKDF2_ITERATIONS` | var (optional) | Default 100 000 (the Workers maximum)                                                                                                                                         |
+| `RATE_LIMIT_MULTIPLIER`      | var (optional) | Integer 1–10 multiplying per-IP limits. **Must be 1 in production** (validated). Used in staging so repeatable smoke tests do not need the limiter cleared                    |
+| `EMAIL_MODE`                 | var            | `outbox` (default) or `resend`                                                                                                                                                |
+| `EMAIL_DELIVERY_ENABLED`     | var            | `true` only after sender, key and recipients are approved. Default `false` (messages are queued, not sent)                                                                    |
+| `EMAIL_FROM`                 | var            | verified sender address                                                                                                                                                       |
+| `EMAIL_ALLOWED_RECIPIENTS`   | var            | comma-separated addresses or `@domain` patterns; **mandatory outside production** so test mail cannot reach real people                                                       |
+| `RESEND_API_KEY`             | **secret**     | Resend API key                                                                                                                                                                |
+| `PUSH_DELIVERY_ENABLED`      | var            | `true` only after Firebase credentials and a test recipient are approved. Default `false`                                                                                     |
+| `FCM_SERVICE_ACCOUNT`        | **secret**     | Firebase service-account JSON                                                                                                                                                 |
+| `PUSH_TOKEN_KEY`             | **secret**     | random secret (32+ characters) from which the AES-GCM key for stored push tokens is derived                                                                                   |

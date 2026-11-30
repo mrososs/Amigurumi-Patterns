@@ -24,6 +24,7 @@
   "vars": {
     "ENVIRONMENT": "local",
     "ALLOWED_ORIGINS": "http://localhost:8100,http://localhost:4200,https://localhost,capacitor://localhost",
+    "ADMIN_ALLOWED_ORIGINS": "http://localhost:4200",
     "MEDIA_PUBLIC_BASE_URL": "http://localhost:8787/api/v1/media",
     "JWT_ISSUER": "amigurumi-api",
     "JWT_AUDIENCE": "amigurumi-app",
@@ -51,7 +52,10 @@
       "triggers": { "crons": ["*/5 * * * *"] },
       "vars": {
         "ENVIRONMENT": "staging",
+        // Per-IP limits x5 so repeatable smoke tests do not need the limiter cleared. Per-account limits are unchanged.
+        "RATE_LIMIT_MULTIPLIER": "5",
         "ALLOWED_ORIGINS": "http://localhost:8100,http://localhost:4200",
+        "ADMIN_ALLOWED_ORIGINS": "http://localhost:4200",
         "MEDIA_PUBLIC_BASE_URL": "",
         "JWT_ISSUER": "amigurumi-api-staging",
         "JWT_AUDIENCE": "amigurumi-app-staging",
@@ -80,11 +84,14 @@
       "vars": {
         "ENVIRONMENT": "production",
         "ALLOWED_ORIGINS": "REPLACE_WITH_PRODUCTION_ORIGINS",
+        "ADMIN_ALLOWED_ORIGINS": "REPLACE_WITH_DASHBOARD_ORIGIN",
         "MEDIA_PUBLIC_BASE_URL": "REPLACE_WITH_PRODUCTION_MEDIA_URL",
         "JWT_ISSUER": "amigurumi-api",
         "JWT_AUDIENCE": "amigurumi-app",
         "APP_BASE_URL": "REPLACE_WITH_PRODUCTION_APP_URL",
-        "EMAIL_MODE": "provider",
+        "EMAIL_MODE": "resend",
+        "EMAIL_DELIVERY_ENABLED": "false",
+        "PUSH_DELIVERY_ENABLED": "false",
       },
       "d1_databases": [
         {

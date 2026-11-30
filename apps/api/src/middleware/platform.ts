@@ -52,8 +52,10 @@ export const securityHeaders: MiddlewareHandler<AppEnv> = async (c, next) => {
  */
 export const cors: MiddlewareHandler<AppEnv> = async (c, next) => {
   const origin = c.req.header('origin');
-  const allowed = origin !== undefined && c.var.config.allowedOrigins.includes(origin);
   const isAdmin = new URL(c.req.url).pathname.startsWith('/api/v1/admin');
+  // Admin routes answer only to dashboard origins; the mobile app's origins get no CORS grant there.
+  const list = isAdmin ? c.var.config.adminOrigins : c.var.config.allowedOrigins;
+  const allowed = origin !== undefined && list.includes(origin);
 
   if (c.req.method === 'OPTIONS') {
     if (!allowed) return c.body(null, 204);
@@ -81,7 +83,8 @@ const MB = 1024 * 1024;
 /** 1 MB for JSON bodies, 10 MB for the media content route. */
 export const requestSizeLimit: MiddlewareHandler<AppEnv> = async (c, next) => {
   const isMedia = /\/admin\/media\/uploads\/[^/]+\/content$/.test(new URL(c.req.url).pathname);
-  const maxSize = isMedia ? 10 * MB : MB;
+  const isAvatar = new URL(c.req.url).pathname === '/api/v1/me/avatar';
+  const maxSize = isMedia ? 10 * MB : isAvatar ? 2 * MB + 4096 : MB;
   return bodyLimit({
     maxSize,
     onError: () => {

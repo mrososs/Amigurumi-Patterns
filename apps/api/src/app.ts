@@ -7,6 +7,7 @@ import type { AppEnv } from './env.ts';
 import { cors, requestContext, requestSizeLimit, securityHeaders } from './middleware/platform.ts';
 import { handlers } from './modules/index.ts';
 import { mountExtras } from './modules/extras.ts';
+import { mountRaw } from './modules/raw.ts';
 import { registerRoutes, zodDetails } from './routes/register.ts';
 import { ApiException } from './utils/errors.ts';
 
@@ -20,6 +21,7 @@ export function createApp(): Hono<AppEnv> {
   app.use('/api/*', requestSizeLimit);
 
   mountExtras(app);
+  mountRaw(app);
   registerRoutes(app, handlers);
 
   app.notFound((c) => {

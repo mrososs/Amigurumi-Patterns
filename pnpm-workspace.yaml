@@ -2,6 +2,7 @@ packages:
   - 'apps/*'
   - 'packages/*'
   - 'tests/*'
+  - 'infrastructure/cloudflare/admin-proxy'
 
 # pnpm 10 blocks dependency lifecycle scripts unless allow-listed.
 onlyBuiltDependencies:

@@ -59,3 +59,30 @@ Passwords use **PBKDF2-SHA256 with 100 000 iterations** (per-user 16-byte salt, 
 ## Email
 
 Only the `outbox` adapter exists: messages go to the `email_outbox` table; nothing is sent. A provider and an authorised test recipient must be approved first. The one-time links are stored there, so in staging the outbox is readable by anyone with database access: use test accounts only.
+
+## Update 2 (2026-12-01)
+
+- **Password hashing:** PBKDF2-SHA256, 100 000 iterations (Workers maximum), pre-hashed with an HMAC **pepper** (`PASSWORD_PEPPER` secret). Stored format `pbkdf2-sha256-p1$<iterations>$<salt>$<hash>`. Hashes without the pepper (`pbkdf2-sha256$…`, e.g. from the bootstrap command) still verify and are re-written in the peppered format on the next successful sign-in. Unicode is normalised before hashing. Rotating the pepper invalidates every password (everyone must reset), so treat it like the database.
+- **Minimum password length:** 10 for readers. The bootstrap administrator password needs 12+.
+- **Refresh rotation:** each refresh token is single use. A second use within 5 s of the first (a retry after a lost response) answers `409`; the client must wait for the first call's result and retry with the new token once. A reuse after that window is treated as theft: the whole session family is revoked and the reader signs in again. Clients must **serialise** refreshes.
+- **Email verification:** `POST /auth/verify-email {token}` and `POST /me/email-verification` (resend). The email contains `${APP_BASE_URL}/verify-email?token=…`, which the app opens as a deep link and posts to the API. `User.emailVerifiedAt` is the real time of verification. Reading the app does not require verification.
+- **Admin password change:** `POST /admin/auth/change-password` (current password required). A forgotten owner password is reset with `pnpm admin:bootstrap -- --staging --reset-password`.
+- **Avatar:** `PUT/GET/DELETE /me/avatar` (private; owner only; removed with the account).
+
+### Initial owner (staging)
+
+```powershell
+pnpm --filter @amigurumi/api admin:bootstrap -- --staging                      # create
+pnpm --filter @amigurumi/api admin:bootstrap -- --staging --reset-password     # later password change / recovery
+```
+
+It asks for the email and name, then the password **hidden, twice**. Nothing is read from arguments or environment, it refuses to run without a terminal, only a salted hash is written (to a mode-0600 temporary SQL file deleted immediately), and afterwards it verifies `role = owner`, `status = active`, and optionally signs in through the API and checks owner-only access. Staging mode uses **your own `wrangler login`**; the command never accepts or stores an API token. `--local` targets the local database. Production is deliberately not supported.
+
+### Mobile and browser origins
+
+- Capacitor Android (`https://localhost`) and iOS (`capacitor://localhost`) are in `ALLOWED_ORIGINS` (public API, bearer tokens, no cookies). `http://localhost` without a port, look-alike hosts and `null` are not.
+- The dashboard origin belongs in `ADMIN_ALLOWED_ORIGINS` only. Deploy the dashboard behind `infrastructure/cloudflare/admin-proxy` so the browser sees one origin (the `__Host-` SameSite=Strict cookie cannot cross `workers.dev` subdomains), and add that origin to `ADMIN_ALLOWED_ORIGINS`.
+
+### Account deletion
+
+`DELETE /me` removes the user and, by cascade, sessions, tokens, favourites, progress, highlights, notes, reminders, notification rows, devices, preferences and the avatar (row and R2 object). Verified by tests, including that another reader's data is untouched.

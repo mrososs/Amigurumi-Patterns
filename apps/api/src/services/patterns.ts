@@ -43,6 +43,8 @@ export function toMediaRef(row: typeof mediaAssets.$inferSelect, base: string): 
     height: row.height ?? 1,
     variants: [{ width: row.width ?? 1, url: `${base}/${row.id}` }],
     placeholder: null,
+    // The STORED licence state. Never defaulted to "confirmed".
+    licenseStatus: row.licenseStatus,
     altText: {
       ...(row.altAr ? { ar: row.altAr } : {}),
       ...(row.altEn ? { en: row.altEn } : {}),
@@ -66,7 +68,11 @@ export async function loadMediaRefs(
   return map;
 }
 
-export function toCategory(row: typeof categories.$inferSelect, patternCount: number): Category {
+export function toCategory(
+  row: typeof categories.$inferSelect,
+  patternCount: number,
+  cover: MediaRef | null = null,
+): Category {
   return {
     id: row.id,
     slug: row.slug,
@@ -76,6 +82,7 @@ export function toCategory(row: typeof categories.$inferSelect, patternCount: nu
         ? { ar: row.descriptionAr ?? '', en: row.descriptionEn ?? '' }
         : null,
     coverMediaId: row.coverMediaId,
+    cover,
     sortOrder: row.sortOrder,
     patternCount,
   };
@@ -83,6 +90,29 @@ export function toCategory(row: typeof categories.$inferSelect, patternCount: nu
 
 export function toTag(row: typeof tags.$inferSelect, patternCount: number): Tag {
   return { id: row.id, slug: row.slug, name: { ar: row.nameAr, en: row.nameEn }, patternCount };
+}
+
+/**
+ * Categories with their counts and resolved covers. ONE query resolves every cover (no N+1), and only assets that are
+ * "ready" are returned, so an unfinished upload can never surface as a cover.
+ */
+export async function toCategories(
+  c: Context<AppEnv>,
+  rows: (typeof categories.$inferSelect)[],
+  counts: Map<string, number>,
+): Promise<Category[]> {
+  const covers = await loadMediaRefs(
+    c.var.db,
+    rows.flatMap((r) => (r.coverMediaId ? [r.coverMediaId] : [])),
+    mediaBaseUrl(c),
+  );
+  return rows.map((row) =>
+    toCategory(
+      row,
+      counts.get(row.id) ?? 0,
+      row.coverMediaId ? (covers.get(row.coverMediaId) ?? null) : null,
+    ),
+  );
 }
 
 export async function tagIdsByPattern(
@@ -255,7 +285,7 @@ export async function buildDetail(
       tagRows.map((t) => t.tag.id),
     ),
     cover: row.coverMediaId ? (media.get(row.coverMediaId) ?? null) : null,
-    category: toCategory(categoryRow, cCounts.get(categoryRow.id) ?? 0),
+    category: (await toCategories(c, [categoryRow], cCounts))[0] as Category,
     tags: tagRows.map((t) => toTag(t.tag, tCounts.get(t.tag.id) ?? 0)),
     article,
     media: Object.fromEntries(media),
