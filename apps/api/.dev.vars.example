@@ -4,7 +4,6 @@
 ENVIRONMENT=local
 ALLOWED_ORIGINS=http://localhost:8100,http://localhost:4200,https://localhost,capacitor://localhost
 ADMIN_ALLOWED_ORIGINS=http://localhost:4200
-MEDIA_PUBLIC_BASE_URL=http://localhost:8787/media
 JWT_ISSUER=amigurumi-api
 JWT_AUDIENCE=amigurumi-app
 

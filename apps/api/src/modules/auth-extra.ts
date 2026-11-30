@@ -11,8 +11,14 @@ export const authExtraHandlers: HandlerMap = {
   async verifyEmail({ c, body }) {
     try {
       await createAuth(c).api.verifyEmail({ query: { token: body.token } });
-    } catch {
-      throw validationFailed('The verification link is invalid or has expired');
+    } catch (error) {
+      // Distinguish the two cases so the app can show two messages: details[0] = { path: 'token', message: 'expired' | 'invalid' }.
+      const raw = (error as { body?: { code?: unknown } }).body?.code;
+      const code = typeof raw === 'string' ? raw : '';
+      const reason = /EXPIRED/i.test(code) ? 'expired' : 'invalid';
+      throw validationFailed('The verification link is invalid or has expired', [
+        { path: 'token', message: reason },
+      ]);
     }
     return { ok: true as const };
   },

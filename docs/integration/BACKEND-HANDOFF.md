@@ -35,18 +35,18 @@ Publication is enforced on the server: a `blocked` licence can never be publishe
 
 ## 3. Additional endpoint contracts (update 2, base `/api/v1`)
 
-| Operation                                           | Route                                   | Notes                                                                                                                                       |
-| --------------------------------------------------- | --------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
-| `verifyEmail`                                       | `POST /auth/verify-email {token}`       | public; idempotent (a repeat does not move the timestamp)                                                                                   |
-| `resendVerification`                                | `POST /me/email-verification`           | reader; rate limited                                                                                                                        |
-| `uploadMyAvatar` / `getMyAvatar` / `deleteMyAvatar` | `PUT/GET/DELETE /me/avatar`             | raw image bytes (`image/jpeg`, `image/png`, `image/webp`, max 2 MB); private to the owner; `PATCH /me {avatarMediaId:null}` also removes it |
-| `getMedia`                                          | `GET /media/{id}`                       | the URL in every `MediaRef.variants[].url`; `ETag`/`If-None-Match` → `304`; public only while published                                     |
-| `adminUploadMediaContent`                           | `PUT /admin/media/uploads/{id}/content` | the `uploadUrl` from `adminCreateMediaUpload`; raw bytes, **no cookie**, signed, 10 minutes                                                 |
-| `adminChangePassword`                               | `POST /admin/auth/change-password`      | current password required; other sessions end                                                                                               |
-| `adminArchivePattern`                               | `POST /admin/patterns/{id}/archive`     | withdraws from the public catalogue immediately                                                                                             |
-| `adminGetSettings` / `adminUpdateSettings`          | `GET/PATCH /admin/settings`             | owner/editor                                                                                                                                |
-| `adminSetFeaturedPatterns`                          | `PUT /admin/featured-patterns`          | published patterns only; the order given is the order shown on `/home`                                                                      |
-| `refresh`                                           | `POST /auth/refresh`                    | may now answer **`409`**: a concurrent second use within 5 s. Wait for the first refresh, retry once                                        |
+| Operation                                           | Route                                   | Notes                                                                                                                                             |
+| --------------------------------------------------- | --------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `verifyEmail`                                       | `POST /auth/verify-email {token}`       | public; idempotent (a repeat does not move the timestamp); failure is `400 validation_failed` with `details[0] = {path:"token", message:"expired" | "invalid"}` |
+| `resendVerification`                                | `POST /me/email-verification`           | reader; rate limited                                                                                                                              |
+| `uploadMyAvatar` / `getMyAvatar` / `deleteMyAvatar` | `PUT/GET/DELETE /me/avatar`             | raw image bytes (`image/jpeg`, `image/png`, `image/webp`, max 2 MB); private to the owner; `PATCH /me {avatarMediaId:null}` also removes it       |
+| `getMedia`                                          | `GET /media/{id}`                       | the URL in every `MediaRef.variants[].url`; `ETag`/`If-None-Match` → `304`; public only while published                                           |
+| `adminUploadMediaContent`                           | `PUT /admin/media/uploads/{id}/content` | the `uploadUrl` from `adminCreateMediaUpload`; raw bytes, **no cookie**, signed, 10 minutes                                                       |
+| `adminChangePassword`                               | `POST /admin/auth/change-password`      | current password required; other sessions end                                                                                                     |
+| `adminArchivePattern`                               | `POST /admin/patterns/{id}/archive`     | withdraws from the public catalogue immediately                                                                                                   |
+| `adminGetSettings` / `adminUpdateSettings`          | `GET/PATCH /admin/settings`             | owner/editor                                                                                                                                      |
+| `adminSetFeaturedPatterns`                          | `PUT /admin/featured-patterns`          | published patterns only; the order given is the order shown on `/home`                                                                            |
+| `refresh`                                           | `POST /auth/refresh`                    | may now answer **`409`**: a concurrent second use within 5 s. Wait for the first refresh, retry once                                              |
 
 Not in the contract (infrastructure): `GET /health`, `GET /ready`.
 
