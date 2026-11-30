@@ -1,0 +1,53 @@
+import { createWebAds, type AdService } from './ads.ts';
+import { createWebContentProtection, type ContentProtection } from './contentProtection.ts';
+import { createWebLifecycle, type AppLifecycle } from './lifecycle.ts';
+import { createWebPush, type PushService } from './push.ts';
+import { createMemorySecureSession, type SecureSession } from './secureSession.ts';
+import { createWebTts, type TextToSpeech } from './tts.ts';
+
+export * from './ads.ts';
+export * from './contentProtection.ts';
+export * from './lifecycle.ts';
+export * from './push.ts';
+export * from './secureSession.ts';
+export * from './storage.ts';
+export * from './tts.ts';
+
+/**
+ * The native capability registry. Screens never import a plugin: they ask for a service here, so the web
+ * build (browser fallbacks below) and the Capacitor Android build (real plugins, a later task tested on a device)
+ * differ only in what `createNativeServices()` returns.
+ */
+export interface NativeServices {
+  contentProtection: ContentProtection;
+  push: PushService;
+  ads: AdService;
+  lifecycle: AppLifecycle;
+  secureSession: SecureSession;
+  /** Creates a fresh voice engine (one per reader screen). */
+  createTts: () => TextToSpeech;
+}
+
+export function createNativeServices(): NativeServices {
+  return {
+    contentProtection: createWebContentProtection(),
+    push: createWebPush(),
+    ads: createWebAds(),
+    lifecycle: createWebLifecycle(),
+    secureSession: createMemorySecureSession(),
+    createTts: createWebTts,
+  };
+}
+
+let services: NativeServices | null = null;
+
+/** The app-wide services, created on first use. */
+export function useNative(): NativeServices {
+  services ??= createNativeServices();
+  return services;
+}
+
+/** Test hook and future Capacitor bootstrap: replace some or all services. */
+export function setNativeServices(overrides: Partial<NativeServices> | null): void {
+  services = overrides === null ? null : { ...useNative(), ...overrides };
+}

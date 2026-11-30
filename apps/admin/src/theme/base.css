@@ -1,0 +1,39 @@
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  background: var(--ag-bg);
+  color: var(--ag-ink);
+  font-family: var(--ag-font-ui);
+  font-size: var(--ag-body-size);
+  line-height: var(--ag-body-lh);
+  -webkit-font-smoothing: antialiased;
+}
+
+::selection {
+  background: var(--ag-hl-pink);
+  color: var(--ag-ink);
+}
+
+:focus-visible {
+  outline: 3px solid var(--ag-pri);
+  outline-offset: 2px;
+}
+
+button {
+  font-family: inherit;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}

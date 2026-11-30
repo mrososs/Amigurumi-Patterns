@@ -1,0 +1,69 @@
+/*
+ * Global helpers for the reader and library screens (scoped styles cannot reach elements rendered by the shared
+ * article renderer). Logical properties only; every motion has a reduced-motion variant.
+ */
+
+/* Directional icons point along the reading direction. */
+[dir='rtl'] .ag-mirror,
+:root[dir='rtl'] .ag-mirror {
+  transform: scaleX(-1);
+}
+
+/* The paragraph being read aloud by the (prototype) voice reader. */
+.ag-article [data-block-id].ag-speaking {
+  background: var(--ag-soft);
+  border-radius: 6px;
+  box-shadow: 0 0 0 4px var(--ag-soft);
+  transition: background 200ms;
+}
+
+/* Brief pulse when the reader is opened from a note or from a highlight. */
+.ag-article .ag-pulse {
+  animation: ag-pulse 1.6s ease-out 1;
+  border-radius: 6px;
+}
+@keyframes ag-pulse {
+  0% {
+    box-shadow: 0 0 0 0 color-mix(in srgb, var(--ag-pri) 55%, transparent);
+    background: var(--ag-soft);
+  }
+  60% {
+    box-shadow: 0 0 0 10px color-mix(in srgb, var(--ag-pri) 0%, transparent);
+    background: var(--ag-soft);
+  }
+  100% {
+    box-shadow: 0 0 0 0 transparent;
+    background: transparent;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ag-article .ag-pulse {
+    animation: none;
+    outline: 3px solid var(--ag-pri);
+    outline-offset: 2px;
+  }
+}
+
+/* Ionic turns text selection off app-wide; the article must be selectable so readers can highlight and add notes. */
+.ag-article {
+  -webkit-user-select: text;
+  user-select: text;
+}
+
+/* Annotations are tappable; keep a comfortable target without changing the text layout. */
+.ag-article mark.ag-annotation {
+  cursor: pointer;
+}
+
+/* Protected patterns: no native callout/drag, no context menu (a deterrent only, see the notice in the reader). */
+.ag-article.is-protected {
+  -webkit-touch-callout: none;
+}
+
+/* Page headers without Ionic's default drop shadow (the design uses a flat bar with a hairline). */
+ion-header.ag-flat-header {
+  box-shadow: none;
+}
+ion-header.ag-flat-header::after {
+  display: none;
+}

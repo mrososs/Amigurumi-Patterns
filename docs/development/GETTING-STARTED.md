@@ -27,7 +27,9 @@ pnpm check          # format, lint, typecheck, tests, openapi freshness
 | `pnpm dev:api`                 | Worker on <http://localhost:8787> (backend branch)                  |
 | `pnpm dev:design`              | design-system showcase on <http://localhost:6006> (frontend branch) |
 
-The `dev:*` scripts print a notice until the owning branch implements them.
+The mobile, admin and design scripts run on the frontend branch; `dev:api` prints a notice until the backend branch implements it.
+
+End-to-end and visual tests: `pnpm --filter @amigurumi/e2e test:e2e` (uses the installed Edge or Chrome; set `E2E_CHANNEL=chromium` after `pnpm exec playwright install chromium`). Screenshots go to `tests/e2e/screenshots/` (git-ignored: they contain client photographs).
 
 ## Conventions
 

@@ -1,0 +1,65 @@
+/* Maps Ionic's variables onto the design tokens so Ionic components inherit the product's look in every theme. */
+:root {
+  --ion-font-family: var(--ag-font-ui);
+  --ion-background-color: var(--ag-bg);
+  --ion-text-color: var(--ag-ink);
+  --ion-color-primary: var(--ag-pri);
+  --ion-color-primary-contrast: var(--ag-onpri);
+  --ion-color-primary-shade: var(--ag-pri-d);
+  --ion-border-color: var(--ag-line);
+  --ion-item-background: var(--ag-surf);
+  --ion-toolbar-background: var(--ag-bg);
+  --ion-toolbar-color: var(--ag-ink);
+  --ion-tab-bar-background: var(--ag-surf);
+  --ion-tab-bar-color: var(--ag-mut);
+  --ion-tab-bar-color-selected: var(--ag-pri-d);
+  --ion-safe-area-top: var(--ag-safe-top);
+  --ion-safe-area-bottom: var(--ag-safe-bottom);
+}
+
+html,
+body {
+  margin: 0;
+  background: var(--ag-bg);
+  color: var(--ag-ink);
+  font-family: var(--ag-font-ui);
+  font-size: var(--ag-body-size);
+  line-height: var(--ag-body-lh);
+  -webkit-font-smoothing: antialiased;
+}
+
+::selection {
+  background: var(--ag-hl-pink);
+  color: var(--ag-ink);
+}
+
+ion-content {
+  --background: var(--ag-bg);
+}
+
+ion-tab-bar.ag-tabbar {
+  --border: 1px solid var(--ag-line);
+  min-block-size: var(--ag-bottom-nav);
+  padding-block-end: var(--ag-safe-bottom);
+}
+ion-tab-bar.ag-tabbar ion-tab-button {
+  --padding-top: 8px;
+  min-block-size: var(--ag-target);
+  font-family: var(--ag-font-ui);
+  font-weight: 700;
+}
+
+/* Visible keyboard focus everywhere (accessibility state from the design system). */
+:focus-visible {
+  outline: 3px solid var(--ag-pri);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}
