@@ -9,7 +9,7 @@ export function useCategories() {
   const query = useApiQuery('listCategories');
 
   // The contract types list items as unknown (generic list helper); the client validates them in development.
-  const items = computed(() => (query.data.value?.items ?? []) as Category[]);
+  const items = computed(() => query.data.value?.items ?? []);
   const names = computed(
     () => new Map(items.value.map((c) => [c.id, c.name[fmt.locale.value]] as const)),
   );

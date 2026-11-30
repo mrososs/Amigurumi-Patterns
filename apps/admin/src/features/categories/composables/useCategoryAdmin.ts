@@ -28,7 +28,7 @@ export function useCategoryAdmin() {
 
   const query = useApiQuery('listCategories');
   // The contract types list items as unknown (generic list helper); the client validates them in development.
-  const items = computed(() => sortCategories((query.data.value?.items ?? []) as Category[]));
+  const items = computed(() => sortCategories(query.data.value?.items ?? []));
 
   const create = useApiMutation('adminCreateCategory');
   const replace = useApiMutation('adminUpdateCategory');
@@ -149,7 +149,7 @@ export function useTagAdmin() {
   const invalidate = useInvalidate();
 
   const query = useApiQuery('listTags');
-  const items = computed(() => (query.data.value?.items ?? []) as Tag[]);
+  const items = computed(() => query.data.value?.items ?? []);
 
   const create = useApiMutation('adminCreateTag');
   const replace = useApiMutation('adminUpdateTag');

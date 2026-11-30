@@ -22,7 +22,7 @@ export function useAdPlacements() {
 
   const query = useApiQuery('adminListAdPlacements');
   // The contract types list items as unknown (generic list helper); the client validates them in development.
-  const items = computed(() => (query.data.value?.items ?? []) as AdPlacement[]);
+  const items = computed(() => query.data.value?.items ?? []);
   const bySlot = computed(() => new Map(items.value.map((p) => [p.slot, p] as const)));
 
   const create = useApiMutation('adminCreateAdPlacement');

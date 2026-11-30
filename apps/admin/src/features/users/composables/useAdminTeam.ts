@@ -28,7 +28,7 @@ export function useAdminTeam() {
 
   const query = useApiQuery('adminListAdmins', undefined, { enabled: session.isOwner });
   // The contract types list items as unknown (generic list helper); the client validates them in development.
-  const items = computed(() => (query.data.value?.items ?? []) as AdminUser[]);
+  const items = computed(() => query.data.value?.items ?? []);
 
   const invite = useApiMutation('adminInviteAdmin');
   const update = useApiMutation('adminUpdateAdmin');
