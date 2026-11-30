@@ -73,22 +73,28 @@ export const routes: RouteRecordRaw[] = [
   { path: '/:pathMatch(.*)*', redirect: '/tabs/home' },
 ];
 
+/** Where a navigation may go: first-run readers see the splash, protected routes ask for sign-in. */
+export function navigationGuard(
+  to: RouteLocationNormalized,
+  session: { isSignedIn: boolean },
+  preferences: { onboardingSeen: boolean },
+): true | string | { path: string; query: { redirect: string } } {
+  if (to.path === '/splash' || to.path.startsWith('/auth/')) return true;
+
+  if (!preferences.onboardingSeen && !to.path.startsWith('/onboarding/')) return '/splash';
+
+  if (to.meta.requiresAuth === true && !session.isSignedIn) {
+    return { path: '/auth/login', query: { redirect: to.fullPath } };
+  }
+  return true;
+}
+
 export function createAppRouter() {
   const router = createRouter({ history: createWebHistory(import.meta.env.BASE_URL), routes });
 
-  router.beforeEach((to: RouteLocationNormalized) => {
-    const session = useSessionStore();
-    const preferences = usePreferencesStore();
-
-    if (to.path === '/splash' || to.path.startsWith('/auth/')) return true;
-
-    if (!preferences.onboardingSeen && !to.path.startsWith('/onboarding/')) return '/splash';
-
-    if (to.meta.requiresAuth === true && !session.isSignedIn) {
-      return { path: '/auth/login', query: { redirect: to.fullPath } };
-    }
-    return true;
-  });
+  router.beforeEach((to: RouteLocationNormalized) =>
+    navigationGuard(to, useSessionStore(), usePreferencesStore()),
+  );
 
   return router;
 }

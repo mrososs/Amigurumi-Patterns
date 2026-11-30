@@ -1,4 +1,10 @@
-import { createRouter, createWebHistory, type RouteRecordRaw } from 'vue-router';
+import {
+  createRouter,
+  createWebHistory,
+  type RouteRecordRaw,
+  type Router,
+  type RouterHistory,
+} from 'vue-router';
 import type { ApiClient } from '@amigurumi/api-client';
 import type { AdminRole } from '@amigurumi/contracts';
 import { useAdminSessionStore } from '../stores/session.ts';
@@ -93,9 +99,11 @@ export const routes: RouteRecordRaw[] = [
   { path: '/:pathMatch(.*)*', redirect: '/overview' },
 ];
 
-export function createAppRouter(client: ApiClient) {
-  const router = createRouter({ history: createWebHistory(import.meta.env.BASE_URL), routes });
-
+/**
+ * Decides which screen to show: sign-in, role restrictions, and where to send people who cannot see a page.
+ * These are not security checks: the API enforces the same rules on every request.
+ */
+export function installAuthGuard(router: Router, client: ApiClient): void {
   router.beforeEach(async (to) => {
     const session = useAdminSessionStore();
     if (!session.restored) await session.restore(client);
@@ -107,6 +115,13 @@ export function createAppRouter(client: ApiClient) {
     if (allowed && session.role && !allowed.includes(session.role)) return '/overview';
     return true;
   });
+}
 
+export function createAppRouter(
+  client: ApiClient,
+  history: RouterHistory = createWebHistory(import.meta.env.BASE_URL),
+) {
+  const router = createRouter({ history, routes });
+  installAuthGuard(router, client);
   return router;
 }

@@ -1,8 +1,8 @@
 <script setup lang="ts">
 withDefaults(
   defineProps<{
-    variant?: 'primary' | 'secondary' | 'ghost' | 'danger';
-    size?: 'md' | 'sm';
+    variant?: 'primary' | 'secondary' | 'soft' | 'ghost' | 'danger';
+    size?: 'lg' | 'md' | 'sm';
     type?: 'button' | 'submit';
     disabled?: boolean;
     loading?: boolean;

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { ImageOff } from '@lucide/vue';
 import { ref, watch } from 'vue';
 
 const props = withDefaults(
@@ -12,9 +13,20 @@ const props = withDefaults(
     srcset?: string;
     sizes?: string;
     eager?: boolean;
+    /** Second line of the placeholder, e.g. "Photo not available". The alt text is always shown. */
+    missingLabel?: string;
   }>(),
-  { ratio: '4 / 5', position: '50% 50%', srcset: undefined, sizes: undefined, eager: false },
+  {
+    ratio: '4 / 5',
+    position: '50% 50%',
+    srcset: undefined,
+    sizes: undefined,
+    eager: false,
+    missingLabel: undefined,
+  },
 );
+
+const emit = defineEmits<{ fail: [] }>();
 
 const failed = ref(!props.src);
 watch(
@@ -23,6 +35,11 @@ watch(
     failed.value = !value;
   },
 );
+
+function onError(): void {
+  failed.value = true;
+  emit('fail');
+}
 </script>
 
 <template>
@@ -37,8 +54,12 @@ watch(
       :style="{ objectPosition: position }"
       :loading="eager ? 'eager' : 'lazy'"
       decoding="async"
-      @error="failed = true"
+      @error="onError"
     />
-    <div v-else class="ag-photo__missing" role="img" :aria-label="alt" />
+    <div v-else class="ag-photo__missing" role="img" :aria-label="alt">
+      <ImageOff :size="20" :stroke-width="1.75" aria-hidden="true" />
+      <span class="ag-photo__label">{{ alt }}</span>
+      <span v-if="missingLabel" class="ag-photo__note">{{ missingLabel }}</span>
+    </div>
   </div>
 </template>

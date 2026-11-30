@@ -1,7 +1,93 @@
 import type { Mirror, MessageTree } from '../types.ts';
 
-export const en = {} satisfies MessageTree;
+export const en = {
+  search: {
+    placeholder: 'Search patterns, characters, tags',
+    label: 'Search patterns',
+    submit: 'Search',
+    clear: 'Clear search',
+    recent: 'Recent searches',
+    clearRecent: 'Clear',
+    useRecent: 'Search again: {q}',
+    popular: 'Popular searches',
+  },
+  browse: 'Browse categories',
+  categoryCount: '{n} patterns',
+  categoryTile: '{name}, {n} patterns',
+  results: {
+    count: 'No patterns for “{q}” | 1 pattern for “{q}” | {n} patterns for “{q}”',
+    emptyTitle: 'No patterns for “{q}”',
+    emptyBody: 'Check the spelling, try another word, or browse the categories.',
+    browse: 'Browse categories',
+    prompt: 'Type a word to search the patterns.',
+  },
+  category: {
+    count: 'No patterns yet | 1 pattern | {n} patterns',
+    emptyTitle: 'No patterns in this category yet',
+    emptyBody: 'New patterns are added every week.',
+    notFoundTitle: 'We could not find this category',
+    notFoundBody: 'It may have been renamed. Browse all categories instead.',
+  },
+  filters: {
+    open: 'Filters',
+    title: 'Filter patterns',
+    sortBy: 'Sort by',
+    sortLabel: 'Sort: {value}',
+    difficulty: 'Difficulty',
+    any: 'Any level',
+    apply: 'Show patterns',
+    reset: 'Reset',
+    close: 'Close filters',
+    clientNote: 'Filters apply to the patterns loaded so far.',
+    sort: { newest: 'Newest', popular: 'Most read', title: 'Title A–Z' },
+  },
+  loadMore: 'Show more patterns',
+  back: 'Back to Explore',
+} satisfies MessageTree;
 
 /** Compile-time parity: `ar` must have exactly the keys of `en`. */
-// eslint-disable-next-line @typescript-eslint/no-generated-empty-object-type -- empty until the feature adds messages
-export const ar: Mirror<typeof en> = {};
+export const ar: Mirror<typeof en> = {
+  search: {
+    placeholder: 'ابحثي عن باترون أو شخصية',
+    label: 'البحث في الباترونات',
+    submit: 'بحث',
+    clear: 'مسح البحث',
+    recent: 'عمليات البحث الأخيرة',
+    clearRecent: 'مسح',
+    useRecent: 'ابحثي مجدداً عن: {q}',
+    popular: 'الأكثر بحثاً',
+  },
+  browse: 'تصفحي الأقسام',
+  categoryCount: '{n} باترون',
+  categoryTile: '{name}، {n} باترون',
+  results: {
+    count:
+      'لا باترونات لكلمة «{q}» | باترون واحد لكلمة «{q}» | باترونان لكلمة «{q}» | {n} باترونات لكلمة «{q}» | {n} باتروناً لكلمة «{q}» | {n} باترون لكلمة «{q}»',
+    emptyTitle: 'لا باترونات لكلمة «{q}»',
+    emptyBody: 'تحققي من الإملاء، جرّبي كلمة أخرى، أو تصفحي الأقسام.',
+    browse: 'تصفحي الأقسام',
+    prompt: 'اكتبي كلمة للبحث في الباترونات.',
+  },
+  category: {
+    count: 'لا باترونات بعد | باترون واحد | باترونان | {n} باترونات | {n} باتروناً | {n} باترون',
+    emptyTitle: 'لا توجد باترونات في هذا القسم بعد',
+    emptyBody: 'تُضاف باترونات جديدة كل أسبوع.',
+    notFoundTitle: 'تعذّر العثور على هذا القسم',
+    notFoundBody: 'ربما تغيّر اسمه. تصفحي كل الأقسام بدلاً من ذلك.',
+  },
+  filters: {
+    open: 'تصفية',
+    title: 'تصفية الباترونات',
+    sortBy: 'الترتيب حسب',
+    sortLabel: 'الترتيب: {value}',
+    difficulty: 'المستوى',
+    any: 'كل المستويات',
+    apply: 'عرض الباترونات',
+    reset: 'إعادة ضبط',
+    close: 'إغلاق التصفية',
+    clientNote: 'تُطبَّق التصفية على الباترونات المحمّلة حتى الآن.',
+    sort: { newest: 'الأحدث', popular: 'الأكثر قراءة', title: 'العنوان (أ–ي)' },
+  },
+  loadMore: 'عرض المزيد من الباترونات',
+  back: 'العودة إلى استكشف',
+};

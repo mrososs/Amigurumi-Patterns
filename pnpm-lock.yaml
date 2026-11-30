@@ -272,15 +272,32 @@ importers:
 
   packages/ui:
     dependencies:
+      '@amigurumi/article-renderer':
+        specifier: workspace:*
+        version: link:../article-renderer
+      '@amigurumi/article-schema':
+        specifier: workspace:*
+        version: link:../article-schema
+      '@amigurumi/contracts':
+        specifier: workspace:*
+        version: link:../contracts
       '@amigurumi/design-tokens':
         specifier: workspace:*
         version: link:../design-tokens
+      '@amigurumi/localization':
+        specifier: workspace:*
+        version: link:../localization
       '@lucide/vue':
         specifier: ^1.84.0
         version: 1.84.0(vue@3.5.46(typescript@6.0.3))
       vue:
         specifier: ^3.5.46
         version: 3.5.46(typescript@6.0.3)
+      vue-i18n:
+        specifier: ^11.4.24
+        version: 11.4.24(vue@3.5.46(typescript@6.0.3))
+
+  tests/e2e: {}
 
 packages:
 

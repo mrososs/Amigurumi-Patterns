@@ -13,6 +13,7 @@ import '@amigurumi/design-tokens/tokens.css';
 import '@amigurumi/ui/ui.css';
 import '@amigurumi/article-renderer/article.css';
 import './theme/ionic.css';
+import './shared/components/shared.css';
 
 import { createAppI18n } from '@amigurumi/localization';
 import App from './App.vue';

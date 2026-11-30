@@ -1,0 +1,494 @@
+/* Dashboard building blocks shared by every admin screen. Tokens only, logical properties only (RTL and LTR). */
+
+.sr-only {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* ── page scaffolding ─────────────────────────────────────────────── */
+.adm-page {
+  display: grid;
+  gap: var(--ag-space-5);
+  min-inline-size: 0;
+}
+.adm-head {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--ag-space-4);
+}
+.adm-title {
+  margin: 0;
+  font-family: var(--ag-font-display);
+  font-weight: 600;
+  font-size: 28px;
+  letter-spacing: -0.4px;
+  line-height: 1.25;
+  color: var(--ag-ink);
+}
+[dir='rtl'] .adm-title {
+  letter-spacing: 0;
+  line-height: 1.5;
+}
+.adm-subtitle {
+  margin: var(--ag-space-1) 0 0;
+  font-size: 14px;
+  color: var(--ag-mut);
+}
+.adm-head__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--ag-space-3);
+}
+.adm-split {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--ag-space-5);
+}
+.adm-split__main {
+  flex: 1;
+  min-inline-size: 0;
+}
+.adm-card {
+  background: var(--ag-surf);
+  border: 1px solid var(--ag-line);
+  border-radius: var(--ag-radius-lg);
+  padding: var(--ag-space-5);
+  min-inline-size: 0;
+}
+.adm-card__head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--ag-space-3);
+  margin-block-end: var(--ag-space-4);
+}
+.adm-card__title {
+  margin: 0;
+  font-family: var(--ag-font-display);
+  font-weight: 600;
+  font-size: 17px;
+  color: var(--ag-ink);
+}
+.adm-card__sub {
+  margin: 2px 0 0;
+  font-size: 12.5px;
+  color: var(--ag-mut);
+}
+.adm-muted {
+  color: var(--ag-mut);
+}
+.adm-stack {
+  display: grid;
+  gap: var(--ag-space-4);
+}
+.adm-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--ag-space-3);
+}
+
+/* ── buttons: AgButton at dashboard size (42px) ─────────────────── */
+.ag-btn.adm-btn {
+  min-block-size: 42px;
+  text-decoration: none;
+  padding-inline: var(--ag-space-5);
+  font-size: 14px;
+}
+.ag-btn.adm-btn--danger {
+  background: var(--ag-error);
+  color: var(--ag-onpri);
+}
+.ag-btn.adm-btn--danger:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--ag-error) 85%, black);
+}
+.ag-btn.adm-btn--soft {
+  background: var(--ag-soft);
+  color: var(--ag-pri-d);
+}
+.adm-icon-btn {
+  display: inline-grid;
+  place-items: center;
+  inline-size: 36px;
+  block-size: 36px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--ag-ink2);
+  cursor: pointer;
+  flex: none;
+  text-decoration: none;
+}
+.adm-icon-btn:hover:not(:disabled) {
+  background: var(--ag-sunk);
+}
+.adm-icon-btn:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+.adm-icon-btn--danger {
+  color: var(--ag-error);
+}
+
+/* ── form controls ───────────────────────────────────────────────── */
+.adm-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  inline-size: 100%;
+}
+.adm-label {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--ag-ink2);
+}
+.adm-label__note {
+  font-weight: 500;
+  color: var(--ag-mut);
+}
+.adm-hint,
+.adm-counter {
+  font-size: 12px;
+  color: var(--ag-mut);
+}
+.adm-counter {
+  text-align: end;
+}
+.adm-counter.is-over {
+  color: var(--ag-error);
+  font-weight: 700;
+}
+.adm-error {
+  margin: 0;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--ag-error);
+}
+.adm-input,
+.adm-textarea,
+.adm-select-input {
+  inline-size: 100%;
+  min-block-size: 48px;
+  padding-inline: 14px;
+  border: 1.5px solid var(--ag-line2);
+  border-radius: var(--ag-radius-md);
+  background: var(--ag-surf);
+  color: var(--ag-ink);
+  font: inherit;
+  font-size: 15px;
+}
+.adm-textarea {
+  min-block-size: 96px;
+  padding-block: 12px;
+  line-height: 1.5;
+  resize: vertical;
+}
+.adm-input:focus,
+.adm-textarea:focus,
+.adm-select-input:focus {
+  outline: none;
+  border-color: var(--ag-pri);
+  box-shadow: 0 0 0 3px var(--ag-soft);
+}
+.adm-input[aria-invalid='true'],
+.adm-textarea[aria-invalid='true'],
+.adm-select-input[aria-invalid='true'] {
+  border-color: var(--ag-error);
+}
+.adm-input:disabled,
+.adm-textarea:disabled,
+.adm-select-input:disabled {
+  background: var(--ag-sunk);
+  color: var(--ag-mut);
+  cursor: not-allowed;
+}
+.adm-input--ltr {
+  direction: ltr;
+  text-align: start;
+}
+.adm-grid-2 {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--ag-space-3);
+}
+@media (max-width: 599px) {
+  .adm-grid-2 {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* ── tables ──────────────────────────────────────────────────────── */
+.adm-table-wrap {
+  border: 1px solid var(--ag-line);
+  border-radius: var(--ag-radius-lg);
+  background: var(--ag-surf);
+  overflow-x: auto;
+}
+.adm-table {
+  inline-size: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  font-size: 13.5px;
+}
+.adm-table th,
+.adm-table td {
+  padding: 10px 12px;
+  text-align: start;
+  vertical-align: middle;
+  border-block-end: 1px solid var(--ag-line);
+  background: var(--ag-surf);
+}
+.adm-table thead th {
+  position: sticky;
+  inset-block-start: 0;
+  block-size: 44px;
+  background: var(--ag-sunk);
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.3px;
+  color: var(--ag-mut);
+  white-space: nowrap;
+}
+[dir='rtl'] .adm-table thead th {
+  letter-spacing: 0;
+}
+.adm-table tbody tr:last-child td,
+.adm-table tbody tr:last-child th {
+  border-block-end: 0;
+}
+.adm-table tbody th {
+  font-weight: inherit;
+}
+.adm-table tbody tr.is-selected td,
+.adm-table tbody tr.is-selected th {
+  background: var(--ag-soft);
+}
+.adm-table .is-end {
+  text-align: end;
+}
+.adm-th-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  letter-spacing: inherit;
+  cursor: pointer;
+}
+.adm-th-btn:hover {
+  color: var(--ag-ink);
+}
+.adm-table-empty {
+  border-block-start: 1px solid var(--ag-line);
+}
+.adm-cell-strong {
+  font-weight: 700;
+  color: var(--ag-ink);
+}
+.adm-cell-title {
+  min-inline-size: 0;
+}
+.adm-cell-title__name {
+  font-size: 14px;
+  font-weight: 700;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-inline-size: 36ch;
+}
+.adm-cell-title__meta {
+  font-size: 12px;
+  color: var(--ag-mut);
+  direction: ltr;
+  text-align: start;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-inline-size: 36ch;
+}
+
+/* ── filters & tabs ──────────────────────────────────────────────── */
+.adm-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--ag-space-3);
+  align-items: center;
+}
+.adm-filters__spacer {
+  flex: 1;
+}
+.adm-tabs {
+  display: flex;
+  gap: 4px;
+  overflow-x: auto;
+  overflow-y: hidden;
+  border-block-end: 1px solid var(--ag-line);
+}
+.adm-tab {
+  flex: none;
+  padding: 10px 14px;
+  margin-block-end: -1px;
+  border: 0;
+  border-block-end: 2.5px solid transparent;
+  background: transparent;
+  color: var(--ag-mut);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.adm-tab:hover {
+  color: var(--ag-ink);
+}
+.adm-tab.is-active {
+  color: var(--ag-pri-d);
+  font-weight: 800;
+  border-block-end-color: var(--ag-pri);
+}
+
+/* ── banners ─────────────────────────────────────────────────────── */
+.adm-banner {
+  display: flex;
+  gap: var(--ag-space-3);
+  align-items: flex-start;
+  padding: var(--ag-space-3) var(--ag-space-4);
+  border-radius: var(--ag-radius-md);
+  background: var(--ag-apr);
+  color: var(--ag-apr-t);
+  font-size: 13.5px;
+  line-height: 1.5;
+}
+.adm-banner--sample {
+  background: color-mix(in srgb, var(--ag-warning) 16%, var(--ag-surf));
+  color: var(--ag-apr-t);
+  border: 1px solid color-mix(in srgb, var(--ag-warning) 40%, var(--ag-line));
+}
+.adm-banner--info {
+  background: color-mix(in srgb, var(--ag-info) 12%, var(--ag-surf));
+  color: var(--ag-ink2);
+}
+.adm-banner--error {
+  background: color-mix(in srgb, var(--ag-error) 12%, var(--ag-surf));
+  color: var(--ag-error);
+}
+.adm-banner__title {
+  display: block;
+  font-weight: 800;
+}
+.adm-banner__icon {
+  flex: none;
+  margin-block-start: 2px;
+}
+
+/* ── switch (toggle) ─────────────────────────────────────────────── */
+.adm-switch {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  flex: none;
+  inline-size: 48px;
+  block-size: 28px;
+  padding: 3px;
+  border: 0;
+  border-radius: 14px;
+  background: var(--ag-line2);
+  cursor: pointer;
+  transition: background 120ms;
+}
+.adm-switch[aria-checked='true'] {
+  background: var(--ag-pri);
+  justify-content: flex-end;
+}
+.adm-switch:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+.adm-switch__thumb {
+  inline-size: 22px;
+  block-size: 22px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.25);
+}
+
+/* ── list rows (recent, popular) ─────────────────────────────────── */
+.adm-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.adm-list__item {
+  display: flex;
+  align-items: center;
+  gap: var(--ag-space-3);
+  padding: 9px 0;
+  border-block-start: 1px solid var(--ag-line);
+}
+.adm-thumb {
+  flex: none;
+  inline-size: 40px;
+  block-size: 40px;
+  border-radius: 10px;
+  overflow: hidden;
+}
+
+/* ── menu items (RowMenu, user menu) ─────────────────────────────── */
+.adm-menu-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  inline-size: 100%;
+  block-size: 40px;
+  padding-inline: 10px;
+  border: 0;
+  border-radius: 9px;
+  background: transparent;
+  color: var(--ag-ink);
+  font: inherit;
+  font-size: 13.5px;
+  font-weight: 600;
+  text-align: start;
+  text-decoration: none;
+  cursor: pointer;
+}
+.adm-menu-item:hover,
+.adm-menu-item:focus-visible {
+  background: var(--ag-sunk);
+}
+.adm-menu-item--danger {
+  color: var(--ag-error);
+}
+.adm-menu-item:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.adm-tabs {
+  scrollbar-width: none;
+}
+.adm-tabs::-webkit-scrollbar {
+  display: none;
+}
+@media (max-width: 599px) {
+  .adm-filters .fsel {
+    flex: 1 1 calc(50% - var(--ag-space-3));
+    min-inline-size: 0;
+  }
+  .adm-head__actions,
+  .adm-head__actions > * {
+    inline-size: auto;
+  }
+}

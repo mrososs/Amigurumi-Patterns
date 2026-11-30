@@ -1,0 +1,214 @@
+import { computed, reactive, ref, shallowRef, type Ref } from 'vue';
+import type { Anchor } from '@amigurumi/article-schema';
+import type { HighlightColor } from '@amigurumi/contracts';
+import type { useAnnotations } from './useAnnotations.ts';
+import type { ActiveSelection, ToolbarRect } from './useSelectionToolbar.ts';
+
+type Annotations = ReturnType<typeof useAnnotations>;
+
+export interface NoteSheetState {
+  open: boolean;
+  mode: 'add' | 'edit';
+  id: string | null;
+  anchor: Anchor | null;
+  body: string;
+  color: HighlightColor;
+  saving: boolean;
+}
+
+export interface AnnotationActionDeps {
+  annotations: Annotations;
+  selection: Ref<ActiveSelection | null>;
+  clearSelection: () => void;
+  signedIn: Ref<boolean>;
+  protectedPattern: Ref<boolean>;
+  /** The element that contains the rendered article (to locate a tapped highlight). */
+  root: Ref<HTMLElement | null>;
+  notify: (
+    key:
+      'highlightSaved' | 'highlightRemoved' | 'noteSaved' | 'noteDeleted' | 'saveFailed' | 'copied',
+  ) => void;
+  copyText: (text: string) => Promise<boolean>;
+}
+
+/**
+ * Glue between the selection toolbar, the saved annotations and the note editor sheet:
+ * a new selection → toolbar (`new`); a tapped highlight → toolbar (`existing`); a tapped note → editor (`edit`).
+ */
+export function useAnnotationActions(deps: AnnotationActionDeps) {
+  const color = ref<HighlightColor>('yellow');
+  const tapped = shallowRef<{ id: string; rect: ToolbarRect } | null>(null);
+  const noteSheet = reactive<NoteSheetState>({
+    open: false,
+    mode: 'add',
+    id: null,
+    anchor: null,
+    body: '',
+    color: 'yellow',
+    saving: false,
+  });
+
+  const toolbar = computed<{ mode: 'new' | 'existing'; rect: ToolbarRect } | null>(() => {
+    if (noteSheet.open) return null;
+    if (deps.selection.value) return { mode: 'new', rect: deps.selection.value.rect };
+    if (tapped.value) return { mode: 'existing', rect: tapped.value.rect };
+    return null;
+  });
+
+  function rectOf(id: string): ToolbarRect | null {
+    const el = deps.root.value?.querySelector(`mark[data-annotation-id="${id}"]`);
+    if (!el) return null;
+    const r = el.getBoundingClientRect();
+    return { top: r.top, bottom: r.bottom, left: r.left, right: r.right };
+  }
+
+  /** Re-measure a tapped highlight after scrolling so the toolbar follows it. */
+  function refreshTapped(): void {
+    if (!tapped.value) return;
+    const rect = rectOf(tapped.value.id);
+    tapped.value = rect ? { id: tapped.value.id, rect } : null;
+  }
+
+  function dismiss(): void {
+    tapped.value = null;
+    deps.clearSelection();
+  }
+
+  function openNote(sheet: Partial<NoteSheetState> & { anchor: Anchor }): void {
+    Object.assign(noteSheet, {
+      open: true,
+      mode: 'add',
+      id: null,
+      body: '',
+      color: color.value,
+      saving: false,
+      ...sheet,
+    });
+    tapped.value = null;
+  }
+
+  async function highlight(): Promise<void> {
+    const sel = deps.selection.value;
+    if (!sel || !deps.signedIn.value) return;
+    const result = await deps.annotations.saveHighlight(sel.anchor, color.value);
+    deps.clearSelection();
+    deps.notify(result.ok ? 'highlightSaved' : 'saveFailed');
+  }
+
+  function addNote(): void {
+    if (!deps.signedIn.value) return;
+    const sel = deps.selection.value;
+    if (sel) {
+      openNote({ anchor: sel.anchor, color: color.value });
+      deps.clearSelection();
+      return;
+    }
+    const id = tapped.value?.id;
+    const entry = id ? deps.annotations.find(id) : undefined;
+    if (entry) openNote({ anchor: entry.anchor, color: entry.color });
+  }
+
+  async function copy(): Promise<void> {
+    const sel = deps.selection.value;
+    if (!sel || deps.protectedPattern.value) return;
+    const ok = await deps.copyText(sel.text);
+    if (ok) deps.notify('copied');
+    deps.clearSelection();
+  }
+
+  /** Recolour the tapped highlight, or just change the colour for the selection that is about to be saved. */
+  async function changeColor(next: HighlightColor): Promise<void> {
+    color.value = next;
+    const id = tapped.value?.id;
+    const entry = id ? deps.annotations.find(id) : undefined;
+    if (entry?.kind === 'highlight') {
+      const result = await deps.annotations.saveHighlight(entry.anchor, next, entry.id);
+      if (!result.ok) deps.notify('saveFailed');
+    }
+  }
+
+  async function removeTapped(): Promise<void> {
+    const id = tapped.value?.id;
+    if (!id) return;
+    tapped.value = null;
+    const result = await deps.annotations.removeHighlight(id);
+    deps.notify(result.ok ? 'highlightRemoved' : 'saveFailed');
+  }
+
+  /** A highlight or note drawn in the article was tapped. */
+  function onAnnotationClick(id: string): void {
+    const entry = deps.annotations.find(id);
+    if (!entry) return;
+    // A tap that ends a text selection must not also open the annotation.
+    if (deps.selection.value) return;
+    if (entry.kind === 'note') {
+      if (!deps.signedIn.value) return;
+      openNote({
+        mode: 'edit',
+        id: entry.id,
+        anchor: entry.anchor,
+        body: entry.body ?? '',
+        color: entry.color,
+      });
+      return;
+    }
+    const rect = rectOf(id);
+    if (rect) {
+      color.value = entry.color;
+      tapped.value = { id, rect };
+    }
+  }
+
+  async function saveNote(value: { body: string; color: HighlightColor }): Promise<void> {
+    if (!noteSheet.anchor) return;
+    noteSheet.saving = true;
+    const result = await deps.annotations.saveNote({
+      ...(noteSheet.id ? { id: noteSheet.id } : {}),
+      anchor: noteSheet.anchor,
+      body: value.body,
+      color: value.color,
+    });
+    noteSheet.saving = false;
+    if (result.ok) {
+      noteSheet.open = false;
+      deps.notify('noteSaved');
+    } else {
+      deps.notify('saveFailed');
+    }
+  }
+
+  async function deleteNote(): Promise<void> {
+    if (!noteSheet.id) return;
+    const result = await deps.annotations.removeNote(noteSheet.id);
+    if (result.ok) {
+      noteSheet.open = false;
+      deps.notify('noteDeleted');
+    } else {
+      deps.notify('saveFailed');
+    }
+  }
+
+  return {
+    color,
+    toolbar,
+    noteSheet,
+    dismiss,
+    highlight,
+    addNote,
+    copy,
+    changeColor,
+    removeTapped,
+    onAnnotationClick,
+    saveNote,
+    deleteNote,
+    refreshTapped,
+    /** Hide the toolbar of a tapped highlight (a tap elsewhere in the article). */
+    closeTapped: () => {
+      tapped.value = null;
+    },
+    openNote,
+    closeNote: () => {
+      noteSheet.open = false;
+    },
+  };
+}

@@ -5,6 +5,7 @@ import '@amigurumi/design-tokens/tokens.css';
 import '@amigurumi/ui/ui.css';
 import '@amigurumi/article-renderer/article.css';
 import './theme/base.css';
+import './shared/styles/admin.css';
 
 import { createAppI18n } from '@amigurumi/localization';
 import { watch } from 'vue';
