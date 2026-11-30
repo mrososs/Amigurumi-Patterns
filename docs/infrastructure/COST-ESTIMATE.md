@@ -24,6 +24,8 @@ The API does JSON validation (Zod), SQL (Drizzle), Better Auth initialisation an
 - This is only knowable by testing in staging. If staging logs show 1102 on auth routes, the options are (a) Workers Paid at **$5/month** (CPU limit up to 5 minutes), or (b) lowering PBKDF2 iterations, which weakens password storage and is not recommended.
 - The plan recorded for the account was not readable by the connector; if it is already Workers Paid the risk disappears.
 
+**Observed on staging (2026-11-30):** register, login and admin login all succeeded (≈ 580-700 ms round trip) with **no 1102**, across 47 smoke checks. That does not prove the limit is safe under load or for heavier operations, and the plan could not be read; monitor 1102 in `wrangler tail` and the dashboard.
+
 **Decision needed from the owner only if staging shows 1102.** Nothing was upgraded.
 
 ## Usage model (per month, illustrative)

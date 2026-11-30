@@ -64,15 +64,14 @@ Remove-Item Env:ADMIN_PASSWORD
 
 ## Smoke test after deploy
 
+Automated (live, creates and deletes two throwaway readers):
+
 ```powershell
-$u = "https://amigurumi-api-staging.<subdomain>.workers.dev"
-curl "$u/health"                      # {"status":"ok"}
-curl "$u/ready"                       # {"status":"ready","checks":{"database":"ok"}}
-curl "$u/api/v1/patterns"             # only published synthetic patterns
-curl "$u/api/v1/patterns/<draft id>"  # 404
+node apps/api/scripts/smoke-staging.mjs https://amigurumi-api-staging.amigurumi-patterns.workers.dev
+# optional admin checks: set SMOKE_ADMIN_EMAIL and SMOKE_ADMIN_PASSWORD in the environment first
 ```
 
-Then: register a test reader, log in, save progress, confirm a second reader cannot see the first reader's note (the automated equivalent lives in `tests/library.test.ts`). Check `wrangler tail --env staging` for `response_contract_violation`-free structured logs and **for CPU-limit errors (1102)**, see COST-ESTIMATE.md.
+It refuses any URL that is not `https://amigurumi-api-staging.<subdomain>.workers.dev`. Last run: 47/47 passed. Also watch `wrangler tail --env staging` for 1102 (CPU) errors. On Windows use Node (the script) or a browser: `curl` fails the TLS handshake to workers.dev on some machines.
 
 ## Rollback
 

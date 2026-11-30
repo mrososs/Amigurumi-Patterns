@@ -1,6 +1,6 @@
 # Resource inventory
 
-Non-secret. Only values returned by Cloudflare appear as IDs; anything not created says so. Last verified 2026-11-30.
+Non-secret. Only values returned by Cloudflare appear as IDs; anything not created says so. Last verified 2026-11-30 22:30 UTC (after the staging deployment).
 
 ## Account
 
@@ -12,19 +12,19 @@ Non-secret. Only values returned by Cloudflare appear as IDs; anything not creat
 
 ## Staging
 
-| Resource                               | Name                                                            | Status                                                                                        | ID / URL                               |
-| -------------------------------------- | --------------------------------------------------------------- | --------------------------------------------------------------------------------------------- | -------------------------------------- |
-| D1 database                            | `amigurumi-db-staging`                                          | **Created**, region hint EEUR, migrated                                                       | `d115dfc8-f646-49c1-a2ad-1f0e87b78e7b` |
-| D1 migrations applied                  | `0000_init.sql`                                                 | **Applied** (67 statements, 33 data-model tables + `d1_migrations`, 0 foreign-key violations) | recorded in `d1_migrations`            |
-| Worker                                 | `amigurumi-api-staging`                                         | **Not deployed** (needs Wrangler credentials, see CLOUDFLARE-SETUP.md)                        | no URL yet                             |
-| workers.dev subdomain                  | n/a                                                             | **Not registered** (needs the owner's choice)                                                 | none                                   |
-| Cron trigger                           | `*/5 * * * *`                                                   | Configured in `wrangler.jsonc`, applied on deploy                                             | counts 1 of 5 free triggers            |
-| R2 bucket                              | `amigurumi-media-staging`                                       | **Not created: R2 is not enabled on the account**                                             | none                                   |
-| KV namespace                           | none needed                                                     | Rate limits use D1                                                                            | none                                   |
-| Secrets                                | `JWT_SIGNING_KEY`, `ADMIN_SESSION_PEPPER`, `BETTER_AUTH_SECRET` | **Not set yet** (set on deploy, random values, never stored in Git)                           | n/a                                    |
-| Admin worker `amigurumi-admin-staging` | n/a                                                             | Out of scope (frontend track)                                                                 | n/a                                    |
+| Resource                               | Name                                                            | Status                                                                                                                                                            | ID / URL                                                     |
+| -------------------------------------- | --------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------ |
+| D1 database                            | `amigurumi-db-staging`                                          | **Created**, region hint EEUR, migrated                                                                                                                           | `d115dfc8-f646-49c1-a2ad-1f0e87b78e7b`                       |
+| D1 migrations applied                  | `0000_init.sql`                                                 | **Applied** (67 statements, 33 data-model tables + `d1_migrations`, 0 foreign-key violations)                                                                     | recorded in `d1_migrations`                                  |
+| Worker                                 | `amigurumi-api-staging`                                         | **Deployed**, version `11c084b7-5760-45b5-b254-c32ebcd089f2` (the only Worker in the account)                                                                     | https://amigurumi-api-staging.amigurumi-patterns.workers.dev |
+| workers.dev subdomain                  | `amigurumi-patterns`                                            | **Registered** 2026-11-30 (free; changeable in the dashboard, which would change the URL)                                                                         | `amigurumi-patterns.workers.dev`                             |
+| Cron trigger                           | `*/5 * * * *`                                                   | **Registered** on the Worker (verified through the API)                                                                                                           | counts 1 of 5 free triggers                                  |
+| R2 bucket                              | `amigurumi-media-staging`                                       | **Not created: R2 is not enabled on the account**                                                                                                                 | none                                                         |
+| KV namespace                           | none needed                                                     | Rate limits use D1                                                                                                                                                | none                                                         |
+| Secrets                                | `JWT_SIGNING_KEY`, `ADMIN_SESSION_PEPPER`, `BETTER_AUTH_SECRET` | **Set** (names verified with `wrangler secret list`); random 48-byte values piped straight into Wrangler, never displayed, stored or committed; unique to staging | n/a                                                          |
+| Admin worker `amigurumi-admin-staging` | n/a                                                             | Out of scope (frontend track)                                                                                                                                     | n/a                                                          |
 
-Synthetic staging data is prepared (`apps/api/scripts/seed-statements.ts`, no administrators) and is applied at deploy time.
+Synthetic data **applied** on 2026-11-30 (2 categories, 2 tags, 2 media rows, 4 patterns, 1 ad placement; no administrators). Staging currently has **0 administrators and 0 readers**.
 
 ## Production (templates only)
 

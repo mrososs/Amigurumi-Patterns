@@ -1,21 +1,23 @@
 # Backend handoff to the frontend session
 
-Status: **backend implemented and tested locally; staging database provisioned and migrated; staging Worker NOT yet deployed.**
+Status: **backend implemented, tested locally, and DEPLOYED to staging, where 47 live smoke checks pass.** Production is not provisioned.
 Written 2026-12-01 on `feat/cloudflare-backend`.
 
 ## 1. Staging API URL
 
-**There is none yet, and none is invented here.** The staging Worker needs (a) Wrangler credentials for the Amigurumi account and (b) a workers.dev subdomain choice (both owner actions, see `docs/infrastructure/CLOUDFLARE-SETUP.md`). When deployed the URL will be `https://amigurumi-api-staging.<subdomain>.workers.dev`. Until then integrate against the **local API** below, which is the same code.
+**`https://amigurumi-api-staging.amigurumi-patterns.workers.dev`** (Worker `amigurumi-api-staging`, version `11c084b7-5760-45b5-b254-c32ebcd089f2`, deployed 2026-11-30 22:21 UTC). Probes: `/health`, `/ready`. Use this as `VITE_API_BASE_URL` with `VITE_API_MODE=staging`. The staging CORS allow-list is `http://localhost:8100` and `http://localhost:4200` only; add the deployed admin origin to `wrangler.jsonc` when it exists.
+
+Staging contains **synthetic data only** (4 patterns: 1 EN + 1 AR published, 1 draft, 1 scheduled) and **no administrator accounts**: create yours with `apps/api/scripts/create-admin-sql.ts` (a password only you know). Windows note: `curl` (Schannel) fails the TLS handshake with workers.dev on this machine; Node's `fetch` and browsers work.
 
 ## 2. Verified Cloudflare account and resources
 
-|                                |                                                                                                                           |
-| ------------------------------ | ------------------------------------------------------------------------------------------------------------------------- |
-| Account                        | "Amigurumi Patterns", ID `4a9ca95c0eee5068eccc796c838997ad` (the only account the connector can see; Gharzetak untouched) |
-| D1 `amigurumi-db-staging`      | **created and migrated**, ID `d115dfc8-f646-49c1-a2ad-1f0e87b78e7b`                                                       |
-| Worker `amigurumi-api-staging` | not deployed                                                                                                              |
-| R2 `amigurumi-media-staging`   | not created: **R2 is not enabled on the account**                                                                         |
-| Production                     | templates only, nothing provisioned                                                                                       |
+|                                |                                                                                                                                      |
+| ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------ |
+| Account                        | "Amigurumi Patterns", ID `4a9ca95c0eee5068eccc796c838997ad` (the only account the connector can see; Gharzetak untouched)            |
+| D1 `amigurumi-db-staging`      | **created and migrated**, ID `d115dfc8-f646-49c1-a2ad-1f0e87b78e7b`                                                                  |
+| Worker `amigurumi-api-staging` | **deployed**, `https://amigurumi-api-staging.amigurumi-patterns.workers.dev`, cron `*/5 * * * *`, secrets set (random, staging-only) |
+| R2 `amigurumi-media-staging`   | not created: **R2 is not enabled on the account**                                                                                    |
+| Production                     | templates only, nothing provisioned                                                                                                  |
 
 Full table: `docs/infrastructure/RESOURCE-INVENTORY.md`.
 
@@ -101,17 +103,19 @@ Every error is `{"error":{"code","message","requestId","details?"}}`; clients tr
 | Staging     | `0000_init.sql` applied to `amigurumi-db-staging` on 2026-11-30: 67 statements, 33 tables, 0 foreign-key violations, recorded in `d1_migrations`. The database was empty (no backup needed) |
 | Production  | none                                                                                                                                                                                        |
 
-## 9. Test results (local integration only)
+## 9. Test results
 
-`pnpm --filter @amigurumi/api test` → **128 tests, 9 files, all passing**, running inside workerd with in-memory D1 and R2 and the committed migrations. Also passing: `pnpm lint`, `pnpm typecheck` (all packages), `pnpm check` and the OpenAPI freshness check (unchanged by this branch). A mutation check confirmed the cross-user isolation tests fail when the ownership filter is removed. Real HTTP checks against `wrangler dev` succeeded for `/health`, `/ready`, `/patterns`, register, `/me`, and admin login (cookie attributes confirmed).
+**Local integration (workerd, in-memory D1/R2):** `pnpm --filter @amigurumi/api test` → **128 tests, 9 files, all passing**. `pnpm check` (format, lint, typecheck, all tests, OpenAPI freshness) passes. A mutation check confirmed the cross-user isolation tests fail when the ownership filter is removed.
 
-**Not done:** staging smoke tests (nothing deployed), CPU-limit behaviour on Workers Free (cannot be measured locally), real email/push, R2 on Cloudflare, load testing.
+**Live staging smoke test** (`apps/api/scripts/smoke-staging.mjs https://amigurumi-api-staging.amigurumi-patterns.workers.dev`, real Worker + real D1, 2026-11-30): **47/47 checks passed, 0 unexpected 5xx.** Covers probes and headers, catalogue visibility (drafts/scheduled are 404), Arabic search, SQL metacharacters, register/login/wrong password, refresh rotation and reuse revocation, private notes isolated between two readers (list, overwrite and delete attempts), favourites and progress, admin 401/403 paths, CORS allow/deny, admin login/CSRF/logout, account deletion. Register ≈ 650-700 ms and login ≈ 580 ms round trip from this machine, **with no CPU-limit (1102) errors observed**. The only 503 responses are the intentional `unavailable` answers from media routes because R2 is not enabled. The two throwaway readers and the temporary admin were deleted afterwards (staging has 0 readers and 0 administrators).
+
+**Not done:** load testing; scheduled publishing on Cloudflare (the cron is registered but nothing was due); R2 on Cloudflare; real email/push; sustained-traffic CPU behaviour on Workers Free (a handful of requests passed; see the risk in `docs/infrastructure/COST-ESTIMATE.md`).
 
 ## 10. Known limitations
 
-1. **No staging URL yet** (credentials + subdomain pending).
+1. Staging is reachable only from the allow-listed origins for browsers (`localhost:8100`, `localhost:4200`); add production-like origins as they appear.
 2. **R2 not enabled**, so staging media routes answer `503 unavailable` until it is. Local/test R2 is simulated.
-3. **Workers Free 10 ms CPU limit** may break register/login (password hashing). Unknown until staging runs; fix is Workers Paid ($5/month). Not upgraded.
+3. **Workers Free 10 ms CPU limit:** register, login and admin login (PBKDF2) all succeeded on staging with no 1102, so the limit did not bite in the smoke test. It is not proven under load or for heavier requests (article saves); the account plan could not be read, so it may already be Paid. Fix if it appears: Workers Paid ($5/month). Not upgraded.
 4. Passwords use PBKDF2 at the Workers maximum of 100 000 iterations (below OWASP). See `docs/backend/AUTHENTICATION.md`.
 5. Email goes to the `email_outbox` table and push is a dry-run: no real messages are sent.
 6. Media variants: a single variant (the original). No resizing, no EXIF stripping, no placeholder generation yet.

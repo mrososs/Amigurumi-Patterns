@@ -32,10 +32,16 @@ Controls that keep it that way:
 | Fetch from the public internet inside the sandbox            | Blocked (GitHub raw returned 403)                                                                                                                                                               |
 | Upload a Worker bundle                                       | Technically possible but the 2.9 MB bundle cannot be passed through a tool call and the sandbox cannot download it, so the **Worker upload needs Wrangler with credentials**                    |
 
+## Deployment credentials (done 2026-11-30)
+
+The owner supplied an API token in chat. It was verified (`/user/tokens/verify` → active; `/accounts` → **only** "Amigurumi Patterns"), used only as an environment variable for the deploy/secret/seed/smoke commands, and **written to no file** (a scan of the repo, worktrees and scratch files found no copy). Wrangler is therefore authenticated for that one account.
+
+**Recommended now:** because the token appeared in a chat transcript, **roll or revoke it** in the Cloudflare dashboard (My Profile → API Tokens) and create a new one with only _Workers Scripts: Edit_ and _D1: Edit_ for this account when the next deploy is needed. Prefer `wrangler login` or setting the token in your own shell for future sessions.
+
 ## Steps that need the owner (and why)
 
-1. **Authenticate Wrangler once for deployment.** Either `wrangler login` (browser OAuth) or an API token limited to this account with _Workers Scripts: Edit_ and _D1: Edit_. Creating a token is a credential action, so it is left to the owner. After that, `pnpm --filter @amigurumi/api deploy:staging` does the rest, guarded.
-2. **Choose the workers.dev subdomain** for the account (free). The staging URL becomes `https://amigurumi-api-staging.<subdomain>.workers.dev`. Proposed: `amigurumi-patterns`.
+1. ~~Authenticate Wrangler once for deployment.~~ **Done** (see above); revoke the shared token.
+2. ~~Choose the workers.dev subdomain.~~ **Done**: `amigurumi-patterns` (proposed name used).
 3. **R2 (optional, later).** Enable R2 in the dashboard when image upload is needed. Free tier: 10 GB-month, 1 M Class A, 10 M Class B operations per month, free egress; activation may require a payment method. Until then media routes answer `503 unavailable` and local/test use miniflare's simulated R2.
 
 ## Reproducing the discovery
