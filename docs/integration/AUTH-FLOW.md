@@ -66,3 +66,14 @@ POST /admin/auth/logout ──► cookie cleared, session revoked
 ## Mock mode
 
 The mock adapter issues fake tokens (`mock.*`), keeps them in memory, and enforces the same status codes (`401` after logout, `404` for foreign ids) so UI error paths are exercised without a backend. Mock credentials are listed in the frontend README and never work against a real API.
+
+## Update 2 additions
+
+- **Email verification.** The email contains an **app deep link** (`<APP_BASE_URL>/verify-email?token=…`). The app extracts the token and calls `POST /auth/verify-email`.
+  `POST /me/email-verification` re-sends it (rate limited). `User.emailVerifiedAt` is the **actual verification time**, stored when the address is verified (not derived).
+  Verification is encouraged but not required to read.
+- **Administrator password change.** `POST /admin/auth/change-password` (current + new, 10–128 characters, must differ). Other sessions of that administrator are revoked; the current one stays.
+- **Reader avatar.** `PUT /me/avatar` (raw image ≤ 2 MB), `GET /me/avatar` (private, bearer only), `DELETE /me/avatar`. `User.avatarMediaId` is non-null while an avatar exists.
+  Avatars are never served to other readers or through `getMedia`; they are removed with the account.
+- **Concurrent refresh.** See API-CONTRACT.md: the loser of a race gets `409` without losing the session.
+- **Password storage** now uses a server-side secret (pepper) in addition to the per-user salt (see ENVIRONMENT-VARIABLES.md).

@@ -103,3 +103,34 @@ These are additive and optional, so a server that does not send them yet stays v
 | `Category.cover`          | resolved cover image for category tiles (`null` if none). `coverMediaId` stays authoritative.                                                  |
 
 Tightened: `DesignerSchema.url` and `SourceCreditSchema.url` accept only `http` and `https` URLs.
+
+## Update 2 additions
+
+### Raw (non-JSON) operations
+
+`getMedia`, `getMyAvatar` (response) and `uploadMyAvatar`, `adminUploadMediaContent` (request) carry image bytes (`image/jpeg`, `image/png`, `image/webp`).
+They are in the route table with a `raw` spec and documented as `format: binary` in openapi.yaml. The Worker mounts them by hand; every other operation goes
+through the JSON router. Limits: avatars ≤ 2 MB, library images ≤ 10 MB. **Image metadata (EXIF, GPS, XMP, IPTC, comments, text chunks) is removed before storage**;
+only the orientation needed to display the picture upright is kept.
+
+### Caching rules (privacy)
+
+| Response                                                                                                                            | `Cache-Control`                                                                                                                                   |
+| ----------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Public catalogue (anonymous request)                                                                                                | `public, max-age=60, stale-while-revalidate=300`                                                                                                  |
+| Any catalogue request that carries `Authorization` or the admin cookie (personalised: `PatternDetail.favorited`, drafts for admins) | `private, no-store`, plus `Vary: Authorization, Cookie`                                                                                           |
+| `/me/*`, `/admin/*`, errors                                                                                                         | `no-store`                                                                                                                                        |
+| `getMedia`, published asset                                                                                                         | `public, no-cache` + `ETag`: caches **must revalidate**, so unpublishing takes effect immediately; `If-None-Match` → `304` after the access check |
+| `getMedia`, unpublished asset (admin only), `getMyAvatar`                                                                           | `private, no-store`                                                                                                                               |
+
+### Concurrent refresh
+
+`POST /auth/refresh` with a token that was consumed less than 5 seconds ago **while its successor is still unused** answers `409 conflict` (the caller lost a race) and does **not**
+revoke the session. Replaying a consumed token at any other time still revokes the whole session (`401`). Clients keep a single in-flight refresh and, on `409`, wait for it and use its result.
+
+### Other additions
+
+- `adminArchivePattern`: `archived` is hidden from readers like a draft, keeps history and readers’ notes; publishing an archived pattern is allowed.
+- `adminChangePassword`: own password; wrong current password → `400 validation_failed` (`details[0].path = "currentPassword"`); other sessions of that administrator are revoked.
+- `adminGetSettings` / `adminUpdateSettings` (owner) / `adminSetFeaturedPatterns` (editor+): `featuredPatternIds` must be published patterns (max 10, order kept); `GET /config` reports `minSupportedAppVersion` and `voiceReader` from these settings; Home “featured” uses them.
+- `GET /admin/media?unused=true`: assets used by no pattern and no category cover.
