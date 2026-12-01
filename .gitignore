@@ -60,3 +60,7 @@ tests/e2e/live-results.json
 # imported client content is never committed
 .import-cache/
 .demo-credentials/
+
+# client demo delivery: the APK embeds client brand files and the screenshots show client photographs
+client-demo/*.apk
+client-demo/screenshots/
