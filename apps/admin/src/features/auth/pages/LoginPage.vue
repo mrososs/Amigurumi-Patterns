@@ -144,7 +144,7 @@ function alt(entry: { alt: { ar: string; en: string } }): string {
         </AgButton>
 
         <MockCredentialsHint v-if="isPrototype" @use="login.fill" />
-        <p class="login__proto">{{ t('adminMisc.login.prototypeHint') }}</p>
+        <p v-if="isPrototype" class="login__proto">{{ t('adminMisc.login.prototypeHint') }}</p>
 
         <button
           type="button"

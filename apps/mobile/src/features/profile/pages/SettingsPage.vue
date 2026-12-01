@@ -16,6 +16,7 @@ import {
   Sparkles,
   Trash2,
 } from '@lucide/vue';
+import { env } from '../../../app/env.ts';
 import ListGroup from '../../../shared/components/ListGroup.vue';
 import OfflineBanner from '../../../shared/components/OfflineBanner.vue';
 import { errorMessageKey } from '../../../shared/components/apiErrors.ts';
@@ -185,7 +186,8 @@ function placeholder(): void {
         </ListGroup>
       </div>
 
-      <PrototypeNotice />
+      <!-- what the in-browser mock simulates; a client build against the real API never shows it -->
+      <PrototypeNotice v-if="env.apiMode === 'mock'" />
       <div class="mb-settings__end" />
 
       <LanguageSheet
