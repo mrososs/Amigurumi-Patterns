@@ -119,8 +119,13 @@ const reader = {
   password: `Sweep-${uid}-Pass-1`,
   displayName: 'Sweep',
 };
-const nid = (n: number) =>
-  `0197a1f0-5000-7000-8000-${uid.padStart(8, '0').slice(-8)}${String(n).padStart(4, '0')}`;
+// ids must be valid UUIDs (hex only), so derive 8 hex digits from the run id
+const hexUid = Array.from(uid)
+  .map((ch) => ch.charCodeAt(0).toString(16))
+  .join('')
+  .slice(-8)
+  .padStart(8, '0');
+const nid = (n: number) => `0197a1f0-5000-7000-8000-${hexUid}${String(n).padStart(4, '0')}`;
 const NOTE_ID = nid(1);
 const HIGHLIGHT_ID = nid(2);
 
@@ -288,6 +293,99 @@ async function main() {
         app.call('deleteReminder', { params: { id: reminder.id } }),
       );
     }
+    // my notebook (private personal notes, contract update 3)
+    const notebookId = nid(60);
+    const notebookBody = {
+      id: notebookId,
+      type: 'shopping' as const,
+      category: 'shopping' as const,
+      title: 'Sweep shopping list',
+      items: [{ id: nid(61), text: 'Safety eyes', done: false, quantity: '24 mm' }],
+    };
+    await step('listNotebookNotes', '200 empty', () => app.call('listNotebookNotes', {}));
+    await step('getNotebookSummary', '200', () => app.call('getNotebookSummary'));
+    const notebook = await step('createNotebookNote', '201', () =>
+      app.call('createNotebookNote', { body: notebookBody }),
+    );
+    await step('createNotebookNote', '200 replay of the same id', () =>
+      app.call('createNotebookNote', { body: notebookBody }),
+    );
+    await step(
+      'createNotebookNote',
+      '400 items on an ordinary note',
+      () =>
+        app.call('createNotebookNote', {
+          body: {
+            type: 'note',
+            title: 'x',
+            items: notebookBody.items.map((i) => ({ ...i, quantity: null })),
+          },
+        }),
+      { expectError: 400 },
+    );
+    if (notebook) {
+      await step('getNotebookNote', '200', () =>
+        app.call('getNotebookNote', { params: { id: notebookId } }),
+      );
+      await step('listNotebookNotes', '200 search and filter', () =>
+        app.call('listNotebookNotes', {
+          query: { q: 'sweep', category: 'shopping', view: 'active' },
+        }),
+      );
+      await step('updateNotebookNote', '200 pin', () =>
+        app.call('updateNotebookNote', {
+          params: { id: notebookId },
+          body: { pinned: true, expectedUpdatedAt: notebook.updatedAt },
+        }),
+      );
+      await step(
+        'updateNotebookNote',
+        '409 stale expectedUpdatedAt',
+        () =>
+          app.call('updateNotebookNote', {
+            params: { id: notebookId },
+            body: { pinned: false, expectedUpdatedAt: notebook.updatedAt },
+          }),
+        { expectError: 409 },
+      );
+      await step('archiveNotebookNote', '200', () =>
+        app.call('archiveNotebookNote', { params: { id: notebookId } }),
+      );
+      await step('restoreNotebookNote', '200', () =>
+        app.call('restoreNotebookNote', { params: { id: notebookId } }),
+      );
+      const stranger = client('mobile');
+      const strangerAccount = await stranger.call('register', {
+        body: {
+          email: `sweep-other-${uid}@example.test`,
+          password: `Sweep-${uid}-Pass-2`,
+          displayName: 'Other',
+          locale: 'en',
+          acceptedTerms: true,
+        },
+      });
+      stranger.tokens.set(strangerAccount.tokens);
+      await step(
+        'getNotebookNote',
+        '404 for another reader',
+        () => stranger.call('getNotebookNote', { params: { id: notebookId } }),
+        { expectError: 404 },
+      );
+      await step(
+        'updateNotebookNote',
+        '404 for another reader',
+        () =>
+          stranger.call('updateNotebookNote', {
+            params: { id: notebookId },
+            body: { pinned: true, expectedUpdatedAt: notebook.updatedAt },
+          }),
+        { expectError: 404 },
+      );
+      await stranger.call('deleteMe');
+      await step('deleteNotebookNote', '200', () =>
+        app.call('deleteNotebookNote', { params: { id: notebookId } }),
+      );
+    }
     const notifications = await step('listNotifications', '200', () =>
       app.call('listNotifications', {}),
     );
@@ -352,6 +450,11 @@ async function main() {
   if (target === 'local') await adminSweep(cats?.items[0]?.id ?? null, guest);
 
   if (registered) {
+    // the admin section above suspends and restores this reader, which correctly revokes its sessions: sign in again
+    const fresh = await step('login', '200 after reinstatement', () =>
+      guest.call('login', { body: { email: reader.email, password: reader.password } }),
+    );
+    if (fresh) app.tokens.set(fresh.tokens);
     await step('logout', '200', () => {
       const t = app.tokens.get();
       if (!t) throw new Error('no tokens');
@@ -526,6 +629,15 @@ async function adminSweep(categoryId: string | null, guest: ApiClient) {
         },
       }),
     );
+    await step('adminGetMedia', '200', () =>
+      admin.call('adminGetMedia', { params: { id: upload.mediaId } }),
+    );
+    await step(
+      'adminGetMedia',
+      '404 unknown id',
+      () => admin.call('adminGetMedia', { params: { id: nid(98) } }),
+      { expectError: 404 },
+    );
     await step('adminUpdateMedia', '200', () =>
       admin.call('adminUpdateMedia', {
         params: { id: upload.mediaId },
@@ -543,13 +655,13 @@ async function adminSweep(categoryId: string | null, guest: ApiClient) {
         const res = await fetch(`${ORIGIN}/api/v1/media/${upload.mediaId}`, {
           headers: { Origin: 'http://localhost:4200' },
         });
-        if (res.status !== 404)
+        if (res.status === 404)
           throw new ApiClientError({
-            code: 'internal_error',
-            status: res.status,
-            message: 'unpublished media must be hidden from the public',
+            code: 'not_found',
+            status: 404,
+            message: 'hidden from the public',
           });
-        return res;
+        return res; // anything else means unpublished media leaked: reported as UNEXPECTED
       },
       { expectError: 404 },
     );
