@@ -30,6 +30,7 @@
   "devDependencies": {
     "@cloudflare/vitest-plugin": "^1.10.1",
     "@cloudflare/workers-types": "^5.20261129.1",
+    "node-html-parser": "^9.0.7",
     "vitest": "^5.1.2",
     "wrangler": "^4.169.1"
   }

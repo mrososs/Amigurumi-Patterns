@@ -46,3 +46,7 @@ Thumbs.db
 
 # local backups taken by release-staging (may contain password hashes)
 .backups/
+
+# imported client content is never committed
+.import-cache/
+.demo-credentials/
