@@ -58,11 +58,24 @@ The client also attaches the reader's token to `getPattern` (the only public rou
 | The mock can emit the legacy shape                       | `createMockTransport({ legacyShapes: true })`, `packages/api-client/src/mock/behaviour-update2-admin.test.ts` |
 | Absent optional fields are handled in the UI             | mobile `Category.cover` tests, `useFavorites` tests (absent vs false), admin licence-unknown tests            |
 | Real server answers validate against the strict schemas  | live sweep, see API-COVERAGE-MATRIX.md and E2E-TEST-REPORT.md                                                 |
-| Every operation exists in the Worker                     | `apps/api` route table is built from `routes.ts`; 254 backend tests pass                                      |
+| Every operation exists in the Worker                     | `apps/api` route table is built from `routes.ts`; 281 backend tests pass                                      |
 
 ## Open compatibility items
 
 - **No tested production scenario** for an old production app against a new server (see above). Validate on a staging deploy before a real release.
 - **Staging is behind.** It will not emit the new fields or serve the new operations until Track B's code is deployed by the owner.
-- **`adminListMedia` has no lookup by id.** The editor's licence check pages the list (at most five pages of 100). A pattern using an older asset beyond that shows "unknown". A small contract addition (`ids` filter or `adminGetMedia`) would make it exact. Not approved yet.
+- **Media lookup by id: resolved.** `adminGetMedia` (contract PR #4, now implemented by the Worker and covered by the live sweep) gives the editor an exact licence check; the five-page list scan is no longer needed.
 - **`verifyEmail` error detail.** Track B now answers `400 validation_failed` with `details[0] = { path: "token", message: "expired" | "invalid" }`; the mobile page currently shows one combined message and can be split once it is confirmed against a deployed Worker.
+
+## Operations that no public flow can reach, and how they are tested
+
+Two operations cannot be driven through the API alone. Both are implemented and are exercised by the live sweep (`tests/e2e/scripts/live-api-sweep.ts`) against the **local** Worker only, never against staging:
+
+| Operation                | Why the API alone cannot reach it                                                                      | How the sweep reaches it                                                                                                                                   |
+| ------------------------ | ------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `markNotificationRead`   | Notifications are created by the reminder scheduler (cron), not by any request. A new reader has none. | Inserts one `notifications` row for the sweep's own reader in the throw-away local D1, then calls `listNotifications` and `markNotificationRead` over HTTP |
+| `adminCreateAdPlacement` | There is one placement per slot and no delete operation, so on a seeded database every slot is taken.  | Deletes the `explore-grid` row in local D1, then calls the real operation (`201`), then calls it again (`409 duplicate slot`)                              |
+
+On staging these two are reported "not exercised by the sweep" unless a reminder has fired (a notification exists) or a slot is free. They are not unsupported: the backend has handlers and unit tests for both.
+
+Contract gap found on the way: `adminCreateAdPlacement` documents only `201`, but the Worker answers `409 conflict` for a slot that already has a placement. The dashboard already handles it generically. Suggested for the next contract update: add `409: ApiErrorSchema` to that route.
