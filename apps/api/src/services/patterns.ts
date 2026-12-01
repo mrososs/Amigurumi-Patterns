@@ -60,11 +60,14 @@ export async function loadMediaRefs(
   const unique = [...new Set(ids)];
   const map = new Map<string, MediaRef>();
   if (unique.length === 0) return map;
-  const rows = await db
-    .select()
-    .from(mediaAssets)
-    .where(and(inArray(mediaAssets.id, unique), eq(mediaAssets.state, 'ready')));
-  for (const row of rows) map.set(row.id, toMediaRef(row, base));
+  // D1 allows 100 bound parameters per statement: long articles can reference more images than that.
+  for (const part of chunks(unique, ID_CHUNK)) {
+    const rows = await db
+      .select()
+      .from(mediaAssets)
+      .where(and(inArray(mediaAssets.id, part), eq(mediaAssets.state, 'ready')));
+    for (const row of rows) map.set(row.id, toMediaRef(row, base));
+  }
   return map;
 }
 
@@ -314,11 +317,17 @@ export async function resolveMediaUsage(
 ): Promise<string[]> {
   const ids = [...new Set([...imageMediaIds(article), ...(coverMediaId ? [coverMediaId] : [])])];
   if (ids.length === 0) return ids;
-  const found = await db
-    .select({ id: mediaAssets.id })
-    .from(mediaAssets)
-    .where(and(inArray(mediaAssets.id, ids), eq(mediaAssets.state, 'ready')));
-  const missing = ids.filter((id) => !found.some((f) => f.id === id));
+  const found: { id: string }[] = [];
+  for (const part of chunks(ids, ID_CHUNK)) {
+    found.push(
+      ...(await db
+        .select({ id: mediaAssets.id })
+        .from(mediaAssets)
+        .where(and(inArray(mediaAssets.id, part), eq(mediaAssets.state, 'ready')))),
+    );
+  }
+  const foundIds = new Set(found.map((f) => f.id));
+  const missing = ids.filter((id) => !foundIds.has(id));
   if (missing.length > 0) {
     throw validationFailed(
       'Article or cover references unknown media',
@@ -326,6 +335,16 @@ export async function resolveMediaUsage(
     );
   }
   return ids;
+}
+
+/** D1 allows 100 bound parameters per statement. */
+const ID_CHUNK = 90;
+const ROW_CHUNK = 40;
+
+function chunks<T>(items: readonly T[], size: number): T[][] {
+  const out: T[][] = [];
+  for (let i = 0; i < items.length; i += size) out.push(items.slice(i, i + size));
+  return out;
 }
 
 export const MAX_REVISIONS = 30;
@@ -345,9 +364,10 @@ export function pruneRevisions(db: Db, patternId: string, currentRevision: numbe
 export function replaceMediaUsage(db: Db, patternId: string, mediaIds: string[]) {
   return [
     db.delete(patternMedia).where(eq(patternMedia.patternId, patternId)),
-    ...(mediaIds.length
-      ? [db.insert(patternMedia).values(mediaIds.map((mediaId) => ({ patternId, mediaId })))]
-      : []),
+    // two bound parameters per row, and D1 allows 100 per statement
+    ...chunks(mediaIds, ROW_CHUNK).map((part) =>
+      db.insert(patternMedia).values(part.map((mediaId) => ({ patternId, mediaId }))),
+    ),
   ] as const;
 }
 

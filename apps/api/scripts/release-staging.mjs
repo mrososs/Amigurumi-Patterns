@@ -133,6 +133,26 @@ if (argv.includes('--admin-only')) {
   process.exit(0);
 }
 
+// --code-only: redeploy just the API Worker (no schema change, so no migration or backup) and re-run the smoke test.
+if (argv.includes('--code-only')) {
+  const g = spawnSync(process.execPath, [join(apiDir, 'scripts', 'deploy-guard.mjs'), 'staging'], {
+    cwd: apiDir,
+    stdio: 'inherit',
+  });
+  if (g.status !== 0) fail('The deployment guard refused the deployment.');
+  wrangler(['deploy', '--env', 'staging'], { inherit: true });
+  if (adminDistArg) await deployDashboard();
+  const smokeOnly = spawnSync(
+    process.execPath,
+    [join(apiDir, 'scripts', 'smoke-staging.mjs'), STAGING_URL],
+    { cwd: apiDir, stdio: 'inherit', env: smokeEnvFrom(adminEnvFile) },
+  );
+  say(
+    '\nAPI Worker redeployed (code only). Roll back with: pnpm --filter @amigurumi/api exec wrangler rollback --env staging',
+  );
+  process.exit(smokeOnly.status === 0 ? 0 : 1);
+}
+
 step(2, 'Record a rollback point and export a backup');
 const stamp = new Date().toISOString().replace(/[:.]/g, '-');
 const backupDir = join(apiDir, '.backups');
@@ -282,19 +302,10 @@ async function deployDashboard() {
 
 // ── 7. smoke ─────────────────────────────────────────────────────────────
 step(7, 'Live smoke test');
-const smokeEnv = { ...process.env };
-if (adminEnvFile) {
-  for (const line of readFileSync(adminEnvFile, 'utf8').split('\n')) {
-    const i = line.indexOf('=');
-    if (i > 0 && line.startsWith('E2E_ADMIN_'))
-      smokeEnv[line.startsWith('E2E_ADMIN_EMAIL') ? 'SMOKE_ADMIN_EMAIL' : 'SMOKE_ADMIN_PASSWORD'] =
-        line.slice(i + 1).trim();
-  }
-}
 const smoke = spawnSync(
   process.execPath,
   [join(apiDir, 'scripts', 'smoke-staging.mjs'), STAGING_URL],
-  { cwd: apiDir, stdio: 'inherit', env: smokeEnv },
+  { cwd: apiDir, stdio: 'inherit', env: smokeEnvFrom(adminEnvFile) },
 );
 
 const rollback = `Rollback for the release of ${stamp}
@@ -314,3 +325,17 @@ say(
     : 'RELEASE DEPLOYED, BUT THE SMOKE TEST REPORTED FAILURES (see above). Consider rolling back.',
 );
 process.exit(smoke.status === 0 ? 0 : 1);
+
+/** Environment for the smoke test: the optional test administrator is read from the env file you named, never printed. */
+function smokeEnvFrom(file) {
+  const env = { ...process.env };
+  if (file) {
+    for (const line of readFileSync(file, 'utf8').split('\n')) {
+      const i = line.indexOf('=');
+      if (i > 0 && line.startsWith('E2E_ADMIN_'))
+        env[line.startsWith('E2E_ADMIN_EMAIL') ? 'SMOKE_ADMIN_EMAIL' : 'SMOKE_ADMIN_PASSWORD'] =
+          line.slice(i + 1).trim();
+    }
+  }
+  return env;
+}

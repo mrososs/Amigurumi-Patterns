@@ -153,11 +153,23 @@ const rot = await call('/api/v1/auth/refresh', {
   json: { refreshToken: a.refresh },
 });
 check('refresh rotates the token pair', rot.status === 200 && rot.body?.refreshToken !== a.refresh);
+// Contract update 2: a second use of the rotated token within 5 s is a concurrent request (409, session untouched);
+// a replay AFTER that window is treated as theft and revokes the whole session.
+const concurrent = await call('/api/v1/auth/refresh', {
+  method: 'POST',
+  json: { refreshToken: a.refresh },
+});
+check('immediate reuse is a concurrent-refresh conflict (409)', concurrent.status === 409);
+check(
+  'the session survives a concurrent refresh',
+  (await call('/api/v1/me', { token: rot.body?.accessToken })).status === 200,
+);
+await new Promise((resolve) => setTimeout(resolve, 5500));
 const replay = await call('/api/v1/auth/refresh', {
   method: 'POST',
   json: { refreshToken: a.refresh },
 });
-check('replayed refresh token is rejected', replay.status === 401);
+check('replayed refresh token (after the grace window) is rejected', replay.status === 401);
 check(
   'reuse revoked the whole session',
   (await call('/api/v1/me', { token: rot.body?.accessToken })).status === 401,
@@ -419,12 +431,17 @@ if (process.env.SMOKE_ADMIN_EMAIL && process.env.SMOKE_ADMIN_PASSWORD) {
         const publicImage = await fetch(`${base}/api/v1/media/${mediaId}`);
         const publicBytes = new Uint8Array(await publicImage.arrayBuffer());
         check(
-          'published media is public with a cache policy',
+          'published media is public and must be revalidated (no-cache + ETag)',
           publicImage.status === 200 &&
-            publicImage.headers.get('cache-control') === 'public, max-age=300' &&
+            publicImage.headers.get('cache-control') === 'public, no-cache' &&
+            !!publicImage.headers.get('etag') &&
             publicImage.headers.get('content-type') === 'image/png' &&
             publicBytes.byteLength === png.byteLength,
         );
+        const revalidated = await fetch(`${base}/api/v1/media/${mediaId}`, {
+          headers: { 'if-none-match': publicImage.headers.get('etag') ?? '' },
+        });
+        check('revalidation answers 304 without a body', revalidated.status === 304);
         const detail = await call(`/api/v1/patterns/${pid}`);
         check(
           'pattern detail resolves the cover URL to this API',
