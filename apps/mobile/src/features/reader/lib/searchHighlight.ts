@@ -43,13 +43,14 @@ export function rangeFor(block: Element, start: number, end: number): Range | nu
   return range;
 }
 
-interface HighlightRegistry {
+export interface HighlightRegistry {
   set(name: string, highlight: unknown): void;
   delete(name: string): void;
 }
-type HighlightCtor = new (...ranges: Range[]) => unknown;
+export type HighlightCtor = new (...ranges: Range[]) => unknown;
 
-function registry(): { highlights: HighlightRegistry; Highlight: HighlightCtor } | null {
+/** The CSS Custom Highlight API when the WebView has it, else null (callers then fall back to a class). */
+export function registry(): { highlights: HighlightRegistry; Highlight: HighlightCtor } | null {
   const css = (globalThis as { CSS?: { highlights?: HighlightRegistry } }).CSS;
   const Ctor = (globalThis as { Highlight?: HighlightCtor }).Highlight;
   return css?.highlights && Ctor ? { highlights: css.highlights, Highlight: Ctor } : null;

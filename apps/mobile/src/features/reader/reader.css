@@ -9,12 +9,28 @@
   transform: scaleX(-1);
 }
 
-/* The paragraph being read aloud by the (prototype) voice reader. */
+/*
+ * The paragraph and the word being read aloud. The CSS Custom Highlight API marks them without touching the article DOM
+ * (same technique as the article search); the class below is only the fallback for older WebViews (paragraph only).
+ */
+::highlight(ag-speaking) {
+  background-color: var(--ag-soft);
+  color: var(--ag-ink);
+}
+::highlight(ag-speaking-word) {
+  background-color: var(--ag-hl-pink);
+  color: var(--ag-ink);
+}
 .ag-article [data-block-id].ag-speaking {
   background: var(--ag-soft);
   border-radius: 6px;
   box-shadow: 0 0 0 4px var(--ag-soft);
   transition: background 200ms;
+}
+@media (prefers-reduced-motion: reduce) {
+  .ag-article [data-block-id].ag-speaking {
+    transition: none;
+  }
 }
 
 /* Brief pulse when the reader is opened from a note or from a highlight. */

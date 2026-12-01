@@ -4,11 +4,15 @@ import { IonContent, IonModal } from '@ionic/vue';
 import { X } from '@lucide/vue';
 import { useI18n } from 'vue-i18n';
 import { ICON_STROKE, iconSizes } from '@amigurumi/design-tokens';
+import { useProtectedScope } from '../../../native/useProtection.ts';
 import IconButton from './IconButton.vue';
 
 /**
  * The design's bottom sheet (rounded top, grab handle, title row) on top of `ion-modal` with breakpoints.
  * Content scrolls inside; closing by swipe, backdrop tap, Escape or the close button all emit `close`.
+ * `protectContent` holds a native content-protection scope while the sheet is open (a sheet that shows pattern
+ * instructions, quotes or the contents list). Inside a protected route this is redundant on purpose: scopes are
+ * reference counted, so opening or closing the sheet never touches the native flag.
  */
 const props = withDefaults(
   defineProps<{
@@ -18,11 +22,14 @@ const props = withDefaults(
     initial?: number;
     /** Hide the close button (the sheet has its own actions). */
     hideClose?: boolean;
+    /** The sheet shows protected pattern content. */
+    protectContent?: boolean;
   }>(),
-  { initial: 0.75, hideClose: false },
+  { initial: 0.75, hideClose: false, protectContent: false },
 );
 const emit = defineEmits<{ close: [] }>();
 const { t } = useI18n();
+useProtectedScope('sheet', () => props.open && props.protectContent);
 
 const breakpoints = computed(() => [0, props.initial, 0.95]);
 </script>

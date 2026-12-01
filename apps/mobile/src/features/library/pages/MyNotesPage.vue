@@ -19,6 +19,9 @@ import { useSessionStore } from '../../../stores/session.ts';
 import IconButton from '../../reader/components/IconButton.vue';
 import NoteCard from '../../reader/components/NoteCard.vue';
 import NoteEditorSheet from '../../reader/components/NoteEditorSheet.vue';
+import ProtectionPending from '../../reader/components/ProtectionPending.vue';
+import { useProtectionGate } from '../../../native/useProtection.ts';
+import { usePageProtectionScope } from '../../reader/composables/usePageProtectionScope.ts';
 import { useLocaleFormat } from '../../reader/composables/useLocaleFormat.ts';
 import { useToast } from '../../reader/composables/useToast.ts';
 import { friendlyDate } from '../../reader/lib/dates.ts';
@@ -37,6 +40,10 @@ const router = useRouter();
 const session = useSessionStore();
 const fmt = useLocaleFormat();
 const toast = useToast();
+// This page quotes pattern text, so it is a protected route (see `meta.protectContent`): quotes stay hidden until native
+// screenshot protection is confirmed.
+const gate = useProtectionGate();
+usePageProtectionScope('my-notes');
 
 const signedIn = computed(() => session.isSignedIn);
 const notes = useAllNotes(signedIn);
@@ -148,6 +155,12 @@ const alertButtons = computed(() => [
         <StatePanel v-if="!signedIn" :title="t('reader.notes.signIn')">
           <AgButton @click="ionRouter.push('/auth/login')">{{ t('reader.end.signIn') }}</AgButton>
         </StatePanel>
+
+        <ProtectionPending
+          v-else-if="!gate.allowed.value"
+          :blocked="gate.blocked.value"
+          @retry="gate.retry()"
+        />
 
         <div
           v-else-if="notes.isPending.value"

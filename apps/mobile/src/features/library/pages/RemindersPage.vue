@@ -3,6 +3,7 @@ import { computed, reactive, ref } from 'vue';
 import { IonContent, IonHeader, IonPage, IonToast, IonToolbar, useIonRouter } from '@ionic/vue';
 import { ArrowLeft, Plus } from '@lucide/vue';
 import { useI18n } from 'vue-i18n';
+import { useRouter } from 'vue-router';
 import type { Reminder } from '@amigurumi/contracts';
 import { ICON_STROKE, iconSizes } from '@amigurumi/design-tokens';
 import { AgButton, AgSkeleton, StatePanel } from '@amigurumi/ui';
@@ -11,6 +12,7 @@ import IconButton from '../../reader/components/IconButton.vue';
 import { useLocaleFormat } from '../../reader/composables/useLocaleFormat.ts';
 import { useToast } from '../../reader/composables/useToast.ts';
 import { useKnownPatterns, useReminderMutations, useRemindersList } from '../api.ts';
+import NotebookReminderRow from '../components/NotebookReminderRow.vue';
 import ReminderRow from '../components/ReminderRow.vue';
 import ReminderSheet from '../components/ReminderSheet.vue';
 import {
@@ -24,6 +26,7 @@ import '../../reader/reader.css';
 
 const { t } = useI18n();
 const ionRouter = useIonRouter();
+const router = useRouter();
 const session = useSessionStore();
 const fmt = useLocaleFormat();
 const toast = useToast();
@@ -84,6 +87,8 @@ async function remove(): Promise<void> {
 }
 
 async function toggle(reminder: Reminder, enabled: boolean): Promise<void> {
+  // Notebook reminders belong to their note (the server would answer 409): never send a change from here.
+  if (reminder.notebookNoteId) return;
   const checked = validateReminder({ ...draftFromReminder(reminder), enabled }, reminder.timezone);
   if (!checked.ok) {
     toast.show(t('library.reminders.errors.generic'), 'error');
@@ -166,7 +171,15 @@ async function toggle(reminder: Reminder, enabled: boolean): Promise<void> {
 
         <ul v-else class="ag-rem__list">
           <li v-for="reminder in items" :key="reminder.id">
+            <!-- Reminders of notebook notes are read-only here: they are managed through the note. -->
+            <NotebookReminderRow
+              v-if="reminder.notebookNoteId"
+              :reminder="reminder"
+              :locale="fmt.locale.value"
+              @open="router.push(`/notebook/${$event}`)"
+            />
             <ReminderRow
+              v-else
               :reminder="reminder"
               :pattern="reminder.patternId ? known.byId.value.get(reminder.patternId) : undefined"
               :locale="fmt.locale.value"

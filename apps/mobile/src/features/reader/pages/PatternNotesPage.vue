@@ -26,6 +26,9 @@ import { writeErrorKey } from '../lib/writeErrors.ts';
 import IconButton from '../components/IconButton.vue';
 import NoteCard from '../components/NoteCard.vue';
 import NoteEditorSheet from '../components/NoteEditorSheet.vue';
+import ProtectionPending from '../components/ProtectionPending.vue';
+import { useProtectionGate } from '../../../native/useProtection.ts';
+import { usePageProtectionScope } from '../composables/usePageProtectionScope.ts';
 import '../reader.css';
 
 const { t } = useI18n();
@@ -35,6 +38,9 @@ const ionRouter = useIonRouter();
 const session = useSessionStore();
 const fmt = useLocaleFormat();
 const toast = useToast();
+// The notes quote pattern text: hidden until native screenshot protection is confirmed (route `meta.protectContent`).
+const gate = useProtectionGate();
+usePageProtectionScope('pattern-notes');
 
 const patternId = ref(String(route.params.id ?? ''));
 const signedIn = computed(() => session.isSignedIn);
@@ -149,6 +155,12 @@ const alertButtons = computed(() => [
         <StatePanel v-if="!signedIn" :title="t('reader.notes.signIn')">
           <AgButton @click="ionRouter.push('/auth/login')">{{ t('reader.end.signIn') }}</AgButton>
         </StatePanel>
+
+        <ProtectionPending
+          v-else-if="!gate.allowed.value"
+          :blocked="gate.blocked.value"
+          @retry="gate.retry()"
+        />
 
         <div v-else-if="state === 'loading' || annotations.isLoading.value" class="ag-pn__loading">
           <AgSkeleton height="44px" radius="22px" />

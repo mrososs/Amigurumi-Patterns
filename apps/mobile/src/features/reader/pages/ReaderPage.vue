@@ -5,6 +5,7 @@ import {
   IonPage,
   IonToast,
   onIonViewDidEnter,
+  onIonViewDidLeave,
   onIonViewWillEnter,
   onIonViewWillLeave,
   useIonRouter,
@@ -20,9 +21,11 @@ import { useSessionStore } from '../../../stores/session.ts';
 import { useArticleSearch } from '../composables/useArticleSearch.ts';
 import { useAnnotationActions } from '../composables/useAnnotationActions.ts';
 import { useAnnotations } from '../composables/useAnnotations.ts';
-import { useContentProtection } from '../composables/useContentProtection.ts';
+import { useContentProtection, useGatedArticle } from '../composables/useContentProtection.ts';
+import { usePageProtectionScope } from '../composables/usePageProtectionScope.ts';
 import { useLocaleFormat } from '../composables/useLocaleFormat.ts';
 import { usePatternArticle } from '../composables/usePatternArticle.ts';
+import { useArticleClipboardGuard } from '../composables/useArticleClipboardGuard.ts';
 import { useReaderFavorite } from '../composables/useReaderFavorite.ts';
 import { useReattach } from '../composables/useReattach.ts';
 import { useReaderScroll } from '../composables/useReaderScroll.ts';
@@ -43,6 +46,7 @@ import AppearanceSheet from '../components/AppearanceSheet.vue';
 import MiniPlayer from '../components/MiniPlayer.vue';
 import NoteEditorSheet from '../components/NoteEditorSheet.vue';
 import ProtectionNotice from '../components/ProtectionNotice.vue';
+import ProtectionPending from '../components/ProtectionPending.vue';
 import ReaderFooter from '../components/ReaderFooter.vue';
 import ReaderHero from '../components/ReaderHero.vue';
 import ReaderSkeleton from '../components/ReaderSkeleton.vue';
@@ -74,14 +78,27 @@ watch(
 );
 const signedIn = computed(() => session.isSignedIn);
 
-const { query, pattern, article, state, requestedAt } = usePatternArticle(patternId);
+const {
+  query,
+  pattern,
+  article: loadedArticle,
+  state: loadState,
+  requestedAt,
+} = usePatternArticle(patternId);
+
+// Content protection. ALL patterns are protected: the backend `protected` flag is not used for this decision. The article
+// is withheld (skeleton, or an error with Retry) until native screenshot protection is confirmed; nothing derived from the
+// article (contents, search, voice, annotations) exists before that either.
+usePageProtectionScope('reader');
+const { gate, notice } = useContentProtection();
+const { article, state } = useGatedArticle(loadedArticle, loadState, gate);
+const protectedPattern = ref(true);
 const loadErrorBody = computed(() =>
   isApiClientError(query.error.value) && query.error.value.code === 'rate_limited'
     ? t('reader.states.rateLimited')
     : t('reader.states.loadErrorBody'),
 );
 const locale = computed(() => pattern.value?.locale ?? preferences.locale);
-const isProtected = computed(() => pattern.value?.protected ?? false);
 const cssVars = computed(() => readerCssVars(preferences.reading, locale.value));
 const toc = computed(() => (article.value ? extractToc(article.value) : []));
 const calloutLabels = computed(() => ({
@@ -99,6 +116,7 @@ async function grabScroller(): Promise<void> {
 }
 onMounted(grabScroller);
 onIonViewDidEnter(grabScroller);
+useArticleClipboardGuard(articleBox);
 const scroll = useReaderScroll(scroller, articleBox);
 const ready = computed(() => state.value === 'ready' && scroller.value !== null);
 
@@ -133,7 +151,6 @@ async function retryWrites(): Promise<void> {
   else toast.show(t('reader.sync.saved'));
 }
 const reattach = useReattach({ patternId, route, router, find: (id) => annotations.find(id) });
-const protection = useContentProtection(isProtected);
 const prefsSync = useReadingPreferencesSync();
 
 const selectionTool = useSelectionToolbar(articleBox, article);
@@ -142,7 +159,7 @@ const actions = useAnnotationActions({
   selection: selectionTool.active,
   clearSelection: selectionTool.clear,
   signedIn,
-  protectedPattern: isProtected,
+  protectedPattern,
   root: articleBox,
   copyText,
   reattachId: reattach.id,
@@ -163,7 +180,7 @@ const notesCount = computed(() =>
     : null,
 );
 
-// Voice reader (a prototype simulation, labelled as such in the UI).
+// Voice reader: Android text-to-speech in the app, a labelled browser preview on the web (see native/tts.ts).
 const voice = useVoiceReader(article, locale);
 const { voiceLabel } = useVoiceFollow(voice, article, articleBox, scroller, scroll);
 
@@ -197,12 +214,18 @@ function onScroll(): void {
   actions.refreshTapped();
 }
 
-// Page lifecycle: flush what must not be lost, release protection while another page is in front.
-onIonViewWillEnter(() => void protection.apply());
+// Page lifecycle: flush what must not be lost, and let the one-time notice appear again on the next visit. (The `reader`
+// protection scope is released in `ionViewDidLeave`, after the page stopped being visible: see usePageProtectionScope.)
+onIonViewWillEnter(() => {
+  notice.startVisit();
+});
 onIonViewWillLeave(() => {
   progress.flush();
   prefsSync.flush();
-  void protection.release();
+  voice.close(); // leaving the reader stops the voice (a stack page stays mounted, so unmount is not enough)
+});
+onIonViewDidLeave(() => {
+  notice.endVisit();
 });
 
 function goBack(): void {
@@ -273,6 +296,12 @@ async function setCompleted(done: boolean): Promise<void> {
     >
       <ReaderSkeleton v-if="state === 'loading'" />
 
+      <ProtectionPending
+        v-else-if="state === 'protection-pending' || state === 'protection-failed'"
+        :blocked="state === 'protection-failed'"
+        @retry="gate.retry()"
+      />
+
       <StatePanel
         v-else-if="state === 'unavailable'"
         :title="t('reader.states.unavailableTitle')"
@@ -307,17 +336,11 @@ async function setCompleted(done: boolean): Promise<void> {
         :dir="pattern.locale === 'ar' ? 'rtl' : 'ltr'"
       >
         <ReaderHero :pattern="pattern" />
-        <ProtectionNotice v-if="isProtected" :native-active="protection.state.value.active" />
-        <div
-          ref="articleBox"
-          class="ag-reader__article"
-          :class="{ 'is-protected': isProtected }"
-          @click="onArticleClick"
-          @copy="isProtected && $event.preventDefault()"
-          @cut="isProtected && $event.preventDefault()"
-          @contextmenu="isProtected && $event.preventDefault()"
-          @dragstart="isProtected && $event.preventDefault()"
-        >
+        <ProtectionNotice
+          v-if="notice.visible.value"
+          :mode="gate.enforced.value ? 'native' : 'web'"
+        />
+        <div ref="articleBox" class="ag-reader__article is-protected" @click="onArticleClick">
           <ArticleRenderer
             :article="article"
             :locale="pattern.locale"
@@ -355,7 +378,7 @@ async function setCompleted(done: boolean): Promise<void> {
       :rect="actions.toolbar.value?.rect ?? null"
       :mode="actions.toolbar.value?.mode ?? 'new'"
       :color="actions.color.value"
-      :protected-pattern="isProtected"
+      :protected-pattern="protectedPattern"
       :signed-in="signedIn"
       :rtl="fmt.locale.value === 'ar'"
       :viewport="viewport"
@@ -414,11 +437,14 @@ async function setCompleted(done: boolean): Promise<void> {
       :locale="fmt.locale.value"
       :clock="fmt.clock"
       @toggle="voice.toggle"
-      @previous="voice.engine.previous()"
-      @next="voice.engine.next()"
-      @seek="voice.engine.seekBy($event)"
+      @previous="voice.previous()"
+      @next="voice.next()"
+      @repeat="voice.repeat()"
+      @seek="voice.engine.seekToUnit($event)"
       @rate="voice.engine.setRate($event)"
       @sleep="voice.engine.setSleepTimer($event)"
+      @retry="voice.retry()"
+      @install="voice.installVoice()"
       @stop="voice.close"
       @close="voice.expanded.value = false"
     />

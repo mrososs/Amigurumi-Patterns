@@ -5,10 +5,12 @@ import { ChevronUp, Pause, Play } from '@lucide/vue';
 import { ICON_STROKE, iconSizes } from '@amigurumi/design-tokens';
 import { formatNumber, type LocaleCode } from '@amigurumi/localization';
 import type { TtsState } from '../../../native/index.ts';
+import { engineSegment } from '../lib/voiceLabels.ts';
 
 /**
  * Voice mini player (design 21), docked above the safe area, 64px tall. Play/pause is its own button; the rest of the
- * bar opens the expanded player. It says "prototype voice" because the engine is a simulation in the web build.
+ * bar opens the expanded player. The status line names the engine that is really speaking (Android voice, browser
+ * preview or silent simulation) and says plainly when the voice is missing or stopped.
  */
 const props = defineProps<{
   state: TtsState;
@@ -19,13 +21,29 @@ const props = defineProps<{
 const emit = defineEmits<{ toggle: []; expand: [] }>();
 const { t } = useI18n();
 
-const playing = computed(() => props.state.status === 'playing');
-const progress = computed(() =>
-  props.state.durationMs > 0 ? Math.min(1, props.state.positionMs / props.state.durationMs) : 0,
+const playing = computed(
+  () => props.state.status === 'playing' || props.state.status === 'loading',
+);
+const progress = computed(() => props.state.progress);
+const engineLabel = computed(() =>
+  t(`reader.voice.engine.${engineSegment(props.state.engine)}.short`),
 );
 const status = computed(() => {
   const rate = formatNumber(props.state.rate, props.locale);
-  return playing.value ? t('reader.voice.listening', { rate }) : t('reader.voice.paused', { rate });
+  switch (props.state.status) {
+    case 'playing':
+      return t('reader.voice.listening', { rate });
+    case 'loading':
+      return t('reader.voice.loading');
+    case 'finished':
+      return t('reader.voice.finished');
+    case 'missing-voice':
+      return t('reader.voice.statusMissing');
+    case 'error':
+      return t('reader.voice.statusError');
+    default:
+      return t('reader.voice.paused', { rate });
+  }
 });
 </script>
 
@@ -57,7 +75,7 @@ const status = computed(() => {
       :aria-label="t('reader.voice.expand')"
       @click="emit('expand')"
     >
-      <span class="ag-mini__status">{{ status }} · {{ t('reader.voice.prototypeShort') }}</span>
+      <span class="ag-mini__status">{{ status }} · {{ engineLabel }}</span>
       <span class="ag-mini__label">{{ label }}</span>
       <span
         class="ag-mini__track"

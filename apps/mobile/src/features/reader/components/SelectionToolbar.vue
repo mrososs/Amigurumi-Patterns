@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue';
 import { useI18n } from 'vue-i18n';
-import { Check, Copy, Highlighter, Link2, LockKeyhole, StickyNote, Trash2 } from '@lucide/vue';
+import { Check, Copy, Highlighter, Link2, StickyNote, Trash2 } from '@lucide/vue';
 import type { HighlightColor } from '@amigurumi/contracts';
 import { ICON_STROKE, iconSizes } from '@amigurumi/design-tokens';
 import ColorPicker from './ColorPicker.vue';
@@ -10,7 +10,8 @@ import type { ToolbarRect } from '../composables/useSelectionToolbar.ts';
 /**
  * Floating toolbar above the selected text (design 17): Highlight, Add note, Copy, Done, plus the five colours.
  * - `new`: the text is selected and not saved yet. `existing`: a saved highlight was tapped (recolour, note, remove).
- * - Copy is DISABLED for protected patterns and the toolbar says so ("deterrent": it cannot stop a screenshot).
+ * - Copy is not offered for protected patterns (all patterns in the app): copying is a deterrent only; the screenshot
+ *   protection is the native window flag. The one-time reader notice says so, the toolbar never repeats it.
  * - Guests see the actions disabled with a sign-in hint.
  */
 const props = defineProps<{
@@ -119,11 +120,9 @@ const copyDisabled = computed(() => props.protectedPattern);
         <span>{{ t('reader.selection.addNote') }}</span>
       </button>
       <button
-        v-if="mode === 'new'"
+        v-if="mode === 'new' && !copyDisabled"
         type="button"
         class="ag-seltool__act"
-        :disabled="copyDisabled"
-        :aria-disabled="copyDisabled"
         @click="emit('copy')"
       >
         <Copy :size="iconSizes.default" :stroke-width="ICON_STROKE" aria-hidden="true" />
@@ -142,11 +141,7 @@ const copyDisabled = computed(() => props.protectedPattern);
         @update:model-value="emit('update:color', $event)"
       />
     </div>
-    <p v-if="protectedPattern" class="ag-seltool__note">
-      <LockKeyhole :size="iconSizes.inline" :stroke-width="ICON_STROKE" aria-hidden="true" />
-      {{ t('reader.protection.copyOff') }}
-    </p>
-    <p v-else-if="!signedIn" class="ag-seltool__note">{{ t('reader.selection.signInNeeded') }}</p>
+    <p v-if="!signedIn" class="ag-seltool__note">{{ t('reader.selection.signInNeeded') }}</p>
     <span
       class="ag-seltool__arrow"
       :class="{ 'is-below': !layout.above }"

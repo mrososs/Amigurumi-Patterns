@@ -6,14 +6,15 @@ import { ICON_STROKE, iconSizes } from '@amigurumi/design-tokens';
 import { useLocaleFormat } from '../composables/useLocaleFormat.ts';
 
 /**
- * Honest protection notice for patterns flagged `protected`: copy and share are off (deterrent), and the screenshot
- * blocking is only claimed when the platform really provides it (Android `FLAG_SECURE`, a later native task).
+ * One subtle inline message per reader visit (never an alert or a toast per action).
+ * - `native`: the Android window flag was confirmed, so the screenshot sentence is true.
+ * - `web`: a browser cannot stop screenshots; say that honestly and point to the Android app.
  */
-const props = defineProps<{ nativeActive: boolean }>();
+const props = defineProps<{ mode: 'native' | 'web' }>();
 const { t } = useI18n();
 const fmt = useLocaleFormat();
 const text = computed(() =>
-  props.nativeActive ? t('reader.protection.native') : t('reader.protection.web'),
+  props.mode === 'native' ? t('reader.protection.enforced') : t('reader.protection.webOnly'),
 );
 </script>
 

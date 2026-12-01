@@ -1,9 +1,9 @@
 import { createWebAds, type AdService } from './ads.ts';
-import { createWebContentProtection, type ContentProtection } from './contentProtection.ts';
+import { createContentProtection, type ContentProtection } from './contentProtection.ts';
 import { createWebLifecycle, type AppLifecycle } from './lifecycle.ts';
 import { createWebPush, type PushService } from './push.ts';
 import { createMemorySecureSession, type SecureSession } from './secureSession.ts';
-import { createWebTts, type TextToSpeech } from './tts.ts';
+import { createTts, type TextToSpeech } from './tts.ts';
 
 export * from './ads.ts';
 export * from './contentProtection.ts';
@@ -29,13 +29,14 @@ export interface NativeServices {
 }
 
 export function createNativeServices(): NativeServices {
+  const lifecycle = createWebLifecycle();
   return {
-    contentProtection: createWebContentProtection(),
+    contentProtection: createContentProtection(),
     push: createWebPush(),
     ads: createWebAds(),
-    lifecycle: createWebLifecycle(),
+    lifecycle,
     secureSession: createMemorySecureSession(),
-    createTts: createWebTts,
+    createTts: () => createTts({ lifecycle }),
   };
 }
 

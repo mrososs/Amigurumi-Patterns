@@ -69,6 +69,7 @@ const summary = computed(() =>
     :open="open"
     :title="t('reader.contents.title')"
     :initial="0.75"
+    protect-content
     @close="emit('close')"
   >
     <template #head-extra>

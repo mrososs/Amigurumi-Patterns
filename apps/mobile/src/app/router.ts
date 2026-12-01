@@ -2,11 +2,16 @@ import { createRouter, createWebHistory } from '@ionic/vue-router';
 import type { RouteLocationNormalized, RouteRecordRaw } from 'vue-router';
 import { useSessionStore } from '../stores/session.ts';
 import { usePreferencesStore } from '../stores/preferences.ts';
+import { useNative } from '../native/index.ts';
+import { installRouteProtection } from './routeProtection.ts';
 
 /**
  * Route table for all 30 designed screens. Overlays (contents sheet, selection toolbar, note editor, voice player,
  * appearance sheet) are components of the reader, not routes. Screen numbers refer to the design canvas (MAR/MEN-nn).
  * `meta.requiresAuth` routes redirect to sign-in with a `redirect` query.
+ * `meta.protectContent` routes show pattern instructions: native screenshot protection (Android `FLAG_SECURE`) is
+ * acquired before they are entered and released after they are left (see `routeProtection.ts`). Add it to any new
+ * route that renders pattern text, quotes or images of instructions; never to screens that do not.
  */
 export const routes: RouteRecordRaw[] = [
   { path: '/', redirect: '/splash' },
@@ -40,6 +45,11 @@ export const routes: RouteRecordRaw[] = [
         meta: { requiresAuth: true },
       }, // 24
       {
+        path: 'notes',
+        component: () => import('../features/notebook/pages/NotebookPage.vue'),
+        meta: { requiresAuth: true },
+      }, // My Notebook (not screenshot-protected: the reader's own notes, never pattern text)
+      {
         path: 'profile',
         component: () => import('../features/profile/pages/ProfilePage.vue'),
         meta: { requiresAuth: true },
@@ -48,17 +58,21 @@ export const routes: RouteRecordRaw[] = [
   },
   { path: '/search', component: () => import('../features/explore/pages/SearchResultsPage.vue') }, // 11
   { path: '/category/:id', component: () => import('../features/explore/pages/CategoryPage.vue') }, // 12
-  { path: '/pattern/:id', component: () => import('../features/reader/pages/ReaderPage.vue') }, // 13-19, 21-23 (states and overlays)
+  {
+    path: '/pattern/:id',
+    component: () => import('../features/reader/pages/ReaderPage.vue'),
+    meta: { protectContent: true },
+  }, // 13-19, 21-23 (states and overlays)
   {
     path: '/pattern/:id/notes',
     component: () => import('../features/reader/pages/PatternNotesPage.vue'),
-    meta: { requiresAuth: true },
+    meta: { requiresAuth: true, protectContent: true },
   }, // 20
   {
     path: '/library/notes',
     component: () => import('../features/library/pages/MyNotesPage.vue'),
-    meta: { requiresAuth: true },
-  }, // 25
+    meta: { requiresAuth: true, protectContent: true },
+  }, // 25 (quotes pattern text)
   {
     path: '/reminders',
     component: () => import('../features/library/pages/RemindersPage.vue'),
@@ -74,6 +88,22 @@ export const routes: RouteRecordRaw[] = [
     component: () => import('../features/profile/pages/EditProfilePage.vue'),
     meta: { requiresAuth: true },
   }, // 29
+  // My Notebook: the editor, details and edit screens. `new` outranks `:id` (static segments win).
+  {
+    path: '/notebook/new',
+    component: () => import('../features/notebook/pages/NoteEditorPage.vue'),
+    meta: { requiresAuth: true },
+  },
+  {
+    path: '/notebook/:id',
+    component: () => import('../features/notebook/pages/NoteDetailPage.vue'),
+    meta: { requiresAuth: true },
+  },
+  {
+    path: '/notebook/:id/edit',
+    component: () => import('../features/notebook/pages/NoteEditorPage.vue'),
+    meta: { requiresAuth: true },
+  },
   { path: '/settings', component: () => import('../features/profile/pages/SettingsPage.vue') }, // 30
   { path: '/:pathMatch(.*)*', redirect: '/tabs/home' },
 ];
@@ -100,6 +130,8 @@ export function createAppRouter() {
   router.beforeEach((to: RouteLocationNormalized) =>
     navigationGuard(to, useSessionStore(), usePreferencesStore()),
   );
+  // After the sign-in guard: a redirected navigation never acquires a scope.
+  installRouteProtection(router, useNative().contentProtection);
 
   return router;
 }

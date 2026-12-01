@@ -9,9 +9,10 @@ import {
 } from '../../../native/index.ts';
 
 /**
- * Voice reader state for the reader page. The engine is the `TextToSpeech` service (a SIMULATION in the web
- * prototype), the units are the article's text blocks in reading order, and the paragraph being read is exposed as
- * `activeBlockId` so the page can highlight it.
+ * Voice reader state for the reader page. The engine is the `TextToSpeech` service: Android `TextToSpeech` in the app, the
+ * browser voice (a preview) or a silent simulation on the web; `state.engine` says which, and the UI shows it.
+ * The units are the article's text blocks in reading order (language = the PATTERN's language), and the paragraph being
+ * read is exposed as `activeBlockId` so the page can highlight it.
  */
 export function useVoiceReader(
   article: Ref<ArticleDocument | null>,
@@ -20,7 +21,7 @@ export function useVoiceReader(
 ) {
   const engine = options.engine ?? useNative().createTts();
   const state = shallowRef<TtsState>(engine.getState());
-  /** The mini player is shown while a session exists (playing or paused). */
+  /** The mini player is shown while a session exists (listening, paused or needing attention). */
   const sessionOpen = ref(false);
   const expanded = ref(false);
 
@@ -39,17 +40,32 @@ export function useVoiceReader(
     [article, locale],
     ([doc, lang]) => {
       sessionOpen.value = false;
-      engine.stop();
+      expanded.value = false;
       engine.load(doc ? units(doc) : [], lang);
     },
     { immediate: true },
   );
 
+  // A voice that cannot start needs the reader's attention: open the sheet that explains it and offers the way out.
+  watch(
+    () => state.value.status,
+    (status) => {
+      if (sessionOpen.value && (status === 'missing-voice' || status === 'error')) {
+        expanded.value = true;
+      }
+    },
+  );
+
   const isPlaying = computed(() => state.value.status === 'playing');
   const hasText = computed(() => state.value.count > 0);
-  const activeBlockId = computed(() =>
-    sessionOpen.value && state.value.status !== 'idle' ? state.value.unitId : null,
+  const needsAttention = computed(
+    () => state.value.status === 'missing-voice' || state.value.status === 'error',
   );
+  const activeBlockId = computed(() => {
+    const status = state.value.status;
+    const showing = status === 'playing' || status === 'paused' || status === 'loading';
+    return sessionOpen.value && showing ? state.value.unitId : null;
+  });
 
   /** Start listening, from a given block when known (the paragraph at the top of the screen). */
   function start(fromBlockId?: string | null): void {
@@ -67,9 +83,10 @@ export function useVoiceReader(
   }
 
   function toggle(): void {
-    if (state.value.status === 'playing') engine.pause();
-    else if (state.value.status === 'paused' || state.value.status === 'finished') engine.resume();
-    else start();
+    const status = state.value.status;
+    if (status === 'playing' || status === 'loading') engine.pause();
+    else if (status === 'idle') engine.speak(Math.max(state.value.index, 0));
+    else engine.resume(); // paused, finished (restarts), error / missing-voice (try again)
   }
 
   function close(): void {
@@ -91,10 +108,24 @@ export function useVoiceReader(
     expanded,
     isPlaying,
     hasText,
+    needsAttention,
     activeBlockId,
     start,
     toggle,
     close,
+    previous: () => {
+      engine.previous();
+    },
+    next: () => {
+      engine.next();
+    },
+    repeat: () => {
+      engine.repeat();
+    },
+    retry: () => {
+      engine.retry();
+    },
+    installVoice: () => engine.installVoice(),
   };
 }
 

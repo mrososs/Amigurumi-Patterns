@@ -1,25 +1,67 @@
-import { onBeforeUnmount, ref, watch, type Ref } from 'vue';
-import { useNative, type ContentProtectionState } from '../../../native/index.ts';
+import { computed, ref, toValue, watch, type MaybeRefOrGetter, type Ref } from 'vue';
+import type { ArticleDocument } from '@amigurumi/article-schema';
+import { useProtectionGate, type ProtectionGate } from '../../../native/useProtection.ts';
+import type { ArticleViewState } from './usePatternArticle.ts';
 
 /**
- * Applies native content protection while a `protected` pattern is open and reports the REAL state, so the reader can be
- * honest: on the web `supported` is false, which the page shows as "deterrent only, screenshot blocking comes with the
- * Android app". Copy and share are blocked in the UI either way (a deterrent, not a guarantee).
+ * Shows something once per reader visit: it appears the first time `condition` is true during a visit and stays until
+ * the visit ends (`endVisit`). Re-rendering the article, opening a sheet or selecting text never shows it again.
  */
-export function useContentProtection(isProtected: Ref<boolean>) {
-  const service = useNative().contentProtection;
-  const state = ref<ContentProtectionState>(service.getState());
+export function useOncePerVisit(condition: MaybeRefOrGetter<boolean>) {
+  const visible = ref(false);
+  let done = false;
 
-  async function apply(): Promise<void> {
-    state.value = isProtected.value ? await service.enable() : await service.disable();
+  function show(): void {
+    if (done || !toValue(condition)) return;
+    done = true;
+    visible.value = true;
   }
 
-  async function release(): Promise<void> {
-    state.value = await service.disable();
-  }
+  watch(() => toValue(condition), show, { immediate: true });
 
-  watch(isProtected, () => void apply(), { immediate: true });
-  onBeforeUnmount(() => void service.disable());
+  return {
+    visible: visible as Readonly<Ref<boolean>>,
+    /** The reader page is entered (again): the notice may appear once more. */
+    startVisit: show,
+    /** The reader page is left. */
+    endVisit(): void {
+      done = false;
+      visible.value = false;
+    },
+  };
+}
 
-  return { state, apply, release };
+export type GatedViewState = ArticleViewState | 'protection-pending' | 'protection-failed';
+
+/**
+ * Fail closed: the article (and everything derived from it) exists only while protection is allowed. While the native
+ * flag is being confirmed the view state is `protection-pending` (skeleton); when it could not be set it is
+ * `protection-failed` (error with Retry). Load errors, 404 and invalid articles pass through unchanged, they show no
+ * instructions.
+ */
+export function useGatedArticle(
+  loaded: Readonly<Ref<ArticleDocument | null>>,
+  loadState: Readonly<Ref<ArticleViewState>>,
+  gate: Pick<ProtectionGate, 'allowed' | 'blocked'>,
+) {
+  const article = computed(() => (gate.allowed.value ? loaded.value : null));
+  const state = computed<GatedViewState>(() => {
+    if (loadState.value !== 'ready' || gate.allowed.value) return loadState.value;
+    return gate.blocked.value ? 'protection-failed' : 'protection-pending';
+  });
+  return { article, state };
+}
+
+/**
+ * The reader's protection state. ALL patterns are protected (the backend `protected` flag is not consulted for the
+ * decision). The scope itself is held by the router (`route`) and by `usePageProtectionScope` (while the page is on
+ * screen); this only reads the result.
+ *
+ * `gate` decides what to render: nothing protected until `gate.allowed` (skeleton while confirming, error with Retry on
+ * `native-failed`). `notice` is the one-time message (native: screenshots are disabled; web: honest alternative).
+ */
+export function useContentProtection() {
+  const gate: ProtectionGate = useProtectionGate();
+  const notice = useOncePerVisit(gate.allowed);
+  return { gate, notice };
 }

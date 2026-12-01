@@ -47,13 +47,12 @@ describe('selection toolbar and protected patterns', () => {
     expect(wrapper.text()).not.toContain('Copy and sharing are off');
   });
 
-  it('disables copy for a protected pattern, says so, and still allows highlight and note', async () => {
+  it('does not offer copy for a protected pattern, adds no per-action message, and still allows highlight and note', () => {
     const wrapper = mount(SelectionToolbar, { props: { ...base, protectedPattern: true }, global });
-    const copy = button(wrapper, 'Copy');
-    expect(copy?.attributes('disabled')).toBeDefined();
-    await copy?.trigger('click');
+    expect(button(wrapper, 'Copy')).toBeUndefined();
     expect(wrapper.emitted('copy')).toBeUndefined();
-    expect(wrapper.text()).toContain('Copy and sharing are off for this pattern');
+    expect(wrapper.text()).not.toContain('Screenshots');
+    expect(wrapper.text()).not.toContain('protected');
     expect(button(wrapper, 'Highlight')?.attributes('disabled')).toBeUndefined();
     expect(button(wrapper, 'Add note')?.attributes('disabled')).toBeUndefined();
   });

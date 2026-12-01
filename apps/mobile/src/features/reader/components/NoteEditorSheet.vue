@@ -43,7 +43,14 @@ const alertButtons = computed(() => [
 </script>
 
 <template>
-  <BottomSheet :open="open" :title="title" :initial="0.8" hide-close @close="emit('close')">
+  <BottomSheet
+    :open="open"
+    :title="title"
+    :initial="0.8"
+    hide-close
+    protect-content
+    @close="emit('close')"
+  >
     <template v-if="mode === 'edit'" #head-extra>
       <button type="button" class="ag-note-delete" @click="confirmOpen = true">
         <Trash2 :size="iconSizes.inline + 2" :stroke-width="ICON_STROKE" aria-hidden="true" />
