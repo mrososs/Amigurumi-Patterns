@@ -1,24 +1,33 @@
-import { cpSync, existsSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync } from 'node:fs';
 import { resolve } from 'node:path';
 import vue from '@vitejs/plugin-vue';
 import type { Plugin } from 'vite';
 import { defineConfig } from 'vitest/config';
+import { RELEASE_FOLDERS, RELEASE_PHOTOS } from './src/app/releaseAssets.ts';
 
 /**
  * Release builds (`MOBILE_RELEASE_BUILD=1`) must not ship the whole private asset folder: it holds client photographs that are
  * only for mock-mode development. They copy just the allow-listed folders into the output instead, and omit source maps.
  */
 const releaseBuild = process.env.MOBILE_RELEASE_BUILD === '1';
-const releaseFolders = ['brand', 'onboarding'];
+// The lists live in src/app/releaseAssets.ts, where a test checks that they cover everything the app renders.
 const copyReleaseAssets: Plugin = {
   name: 'copy-release-assets',
   apply: 'build',
   writeBundle() {
     if (!releaseBuild) return;
-    for (const folder of releaseFolders) {
-      const from = resolve(import.meta.dirname, '../../assets-private', folder);
-      if (existsSync(from))
-        cpSync(from, resolve(import.meta.dirname, 'dist', folder), { recursive: true });
+    const source = resolve(import.meta.dirname, '../../assets-private');
+    const target = resolve(import.meta.dirname, 'dist');
+    for (const folder of RELEASE_FOLDERS) {
+      const from = resolve(source, folder);
+      if (existsSync(from)) cpSync(from, resolve(target, folder), { recursive: true });
+    }
+    for (const file of RELEASE_PHOTOS) {
+      const from = resolve(source, 'photos', file);
+      if (existsSync(from)) {
+        mkdirSync(resolve(target, 'photos'), { recursive: true });
+        cpSync(from, resolve(target, 'photos', file));
+      }
     }
   },
 };

@@ -21,17 +21,24 @@ const expired = computed(() => route.query.expired === '1');
 const reveal = ref(false);
 const isPrototype = env.apiMode === 'mock';
 
-const collage = [
-  assets.photos.elephant,
-  assets.photos.rooster,
-  assets.photos.bunny,
-  assets.photos.lumi,
-  assets.photos.basket,
-  assets.photos.brooch,
-  assets.photos.chick,
-  assets.photos.dollHat,
-  assets.photos.texture,
-];
+/**
+ * The backdrop collage is client photography from the design prototype (licence pending confirmation). It is only
+ * shown in prototype (mock) mode. Against a real API this is the public dashboard, where those photographs are not
+ * shipped (see ADMIN_RELEASE_BUILD), so it shows the brand lockup instead.
+ */
+const collage = isPrototype
+  ? [
+      assets.photos.elephant,
+      assets.photos.rooster,
+      assets.photos.bunny,
+      assets.photos.lumi,
+      assets.photos.basket,
+      assets.photos.brooch,
+      assets.photos.chick,
+      assets.photos.dollHat,
+      assets.photos.texture,
+    ]
+  : [assets.brand.lockup];
 
 function alt(entry: { alt: { ar: string; en: string } }): string {
   return locale.value === 'ar' ? entry.alt.ar : entry.alt.en;
@@ -41,13 +48,13 @@ function alt(entry: { alt: { ar: string; en: string } }): string {
 <template>
   <div class="login">
     <section class="login__art" aria-hidden="true">
-      <div class="login__grid">
+      <div class="login__grid" :class="{ 'login__grid--single': collage.length === 1 }">
         <PhotoImage
           v-for="photo in collage"
           :key="photo.src"
           :src="photo.src"
           :alt="alt(photo)"
-          :position="photo.focus"
+          :position="'focus' in photo ? photo.focus : undefined"
           ratio="1 / 1"
         />
       </div>
@@ -181,6 +188,10 @@ function alt(entry: { alt: { ar: string; en: string } }): string {
   grid-template-rows: repeat(3, minmax(0, 1fr));
   gap: 14px;
   padding: 28px;
+}
+.login__grid--single {
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
 }
 .login__grid :deep(.ag-photo) {
   block-size: 100%;
