@@ -7,6 +7,7 @@ import {
   registerReader,
   type TestReader,
 } from '../../helpers/api';
+import { clearLocalRateLimits } from '../../helpers/admin';
 import { exact, label } from '../../helpers/i18n';
 import {
   expectDirection,
@@ -102,6 +103,7 @@ test('notebook: the 18-step acceptance workflow, persistence and privacy', async
   page,
 }, testInfo) => {
   const locale = localeOf(testInfo);
+  clearLocalRateLimits();
   const reader: TestReader = newReader(`notebook-${locale}`);
   const stranger: TestReader = newReader(`notebook-other-${locale}`);
   const tokens: string[] = [];
@@ -284,6 +286,8 @@ test('notebook: the 18-step acceptance workflow, persistence and privacy', async
     await signOutThroughUi(page, locale);
     const other = await registerReader(stranger, locale);
     tokens.push(other.tokens.accessToken);
+    // local only: the Arabic and English runs share one IP, and login is limited per IP (a no-op on staging)
+    clearLocalRateLimits();
     await signInThroughUi(page, stranger);
     await openNotesTab(page, locale);
     await expect(page.getByText(label(locale, 'notebook.empty.title'))).toBeVisible({
@@ -355,6 +359,8 @@ test('notebook: the 18-step acceptance workflow, persistence and privacy', async
 
     // ── 16. delete a note, with the confirmation ────────────────────────────
     await spaGoto(page, '/tabs/notes');
+    // the list keeps the "Archived" view the reader chose in step 14, so go back to the active notes
+    await page.getByText(label(locale, 'notebook.views.active'), { exact: true }).click();
     await card(page, locale, deliveryRenamed).click();
     await page
       .getByRole('button', { name: exact(label(locale, 'notebook.detail.delete')) })

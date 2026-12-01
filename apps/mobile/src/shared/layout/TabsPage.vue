@@ -51,6 +51,9 @@ ion-tab-bar.ag-tabbar ion-tab-button {
   --color-selected: var(--ag-pri-d);
   --padding-top: 0;
   --padding-bottom: 0;
+  /* Ionic pads each tab ~12px a side, which squeezes "Notebook" and breaks it mid-word at 390px. */
+  --padding-start: 2px;
+  --padding-end: 2px;
   min-block-size: 56px;
   /* Five tabs share the width: let each shrink instead of overflowing, and let a long label wrap (never truncate). */
   min-inline-size: 0;
@@ -76,7 +79,10 @@ ion-tab-button.tab-selected .mb-tab__pill {
   overflow: visible;
   text-overflow: clip;
   white-space: normal;
-  overflow-wrap: break-word;
+  /* wrap between words only: a label may take two lines but is never cut inside a word */
+  overflow-wrap: normal;
+  word-break: keep-all;
+  hyphens: none;
   text-align: center;
   line-height: 1.2;
   font-size: 11px;
