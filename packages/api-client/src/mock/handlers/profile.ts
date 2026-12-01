@@ -16,6 +16,7 @@ function purgeReader(db: MockDb, userId: string): void {
   db.progress = keep(db.progress);
   db.highlights = keep(db.highlights);
   db.notes = keep(db.notes);
+  db.notebookNotes = keep(db.notebookNotes);
   db.reminders = keep(db.reminders);
   db.notifications = keep(db.notifications);
   db.readingPrefs.delete(userId);

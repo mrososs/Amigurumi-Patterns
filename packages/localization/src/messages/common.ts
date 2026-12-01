@@ -49,7 +49,13 @@ export const en = {
   },
   language: { ar: 'العربية', en: 'English', label: 'Language' },
   theme: { system: 'Automatic', light: 'Light', dark: 'Dark', sepia: 'Sepia' },
-  tabs: { home: 'Home', explore: 'Explore', library: 'My Library', profile: 'Profile' },
+  tabs: {
+    home: 'Home',
+    explore: 'Explore',
+    library: 'My Library',
+    notes: 'My Notebook',
+    profile: 'Profile',
+  },
   errors: {
     validation_failed: 'Please check the highlighted fields.',
     unauthenticated: 'Please sign in to continue.',
@@ -117,7 +123,13 @@ export const ar: Mirror<typeof en> = {
   },
   language: { ar: 'العربية', en: 'English', label: 'اللغة' },
   theme: { system: 'تلقائي', light: 'فاتح', dark: 'داكن', sepia: 'سيبيا' },
-  tabs: { home: 'الرئيسية', explore: 'استكشاف', library: 'مكتبتي', profile: 'حسابي' },
+  tabs: {
+    home: 'الرئيسية',
+    explore: 'استكشاف',
+    library: 'مكتبتي',
+    notes: 'ملاحظاتي',
+    profile: 'حسابي',
+  },
   errors: {
     validation_failed: 'تحققي من الحقول المحددة.',
     unauthenticated: 'يرجى تسجيل الدخول للمتابعة.',

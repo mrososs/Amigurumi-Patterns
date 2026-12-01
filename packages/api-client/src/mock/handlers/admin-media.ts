@@ -19,12 +19,19 @@ function displayUrl(blob: Blob | undefined): string {
 }
 
 export const adminMediaHandlers: HandlerGroup<
+  | 'adminGetMedia'
   | 'adminListMedia'
   | 'adminCreateMediaUpload'
   | 'adminCompleteMediaUpload'
   | 'adminUpdateMedia'
   | 'adminDeleteMedia'
 > = {
+  // One finished asset (unfinished uploads live in `db.uploads`, not `db.media`, so they answer 404).
+  adminGetMedia: withAdmin(({ db, input }) => {
+    const asset = db.media.get(input.params.id);
+    return asset ? ok(mediaView(db, asset)) : notFound('Media');
+  }),
+
   adminListMedia: withAdmin(({ db, input }) => {
     const q = input.query;
     const needle = q.search ? normalizeSearch(q.search) : null;

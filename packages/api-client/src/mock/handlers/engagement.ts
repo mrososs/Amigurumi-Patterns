@@ -47,6 +47,9 @@ export const engagementHandlers: HandlerGroup<
   updateReminder: withUser(({ db, input }, me) => {
     const existing = db.reminders.find((r) => r.id === input.params.id);
     if (!existing || existing.userId !== me.userId) return notFound('Reminder');
+    // A reminder mirrored from a notebook note is managed through the note only.
+    if (existing.notebookNoteId)
+      return fail('conflict', 'This reminder belongs to a notebook note');
     const body = input.body;
     if (body.patternId && !db.patterns.has(body.patternId)) {
       return fail('validation_failed', 'Unknown pattern', [
@@ -61,6 +64,7 @@ export const engagementHandlers: HandlerGroup<
     const index = db.reminders.findIndex((r) => r.id === input.params.id);
     const row = db.reminders[index];
     if (!row || row.userId !== me.userId) return notFound('Reminder');
+    if (row.notebookNoteId) return fail('conflict', 'This reminder belongs to a notebook note');
     db.reminders.splice(index, 1);
     return ok({ ok: true });
   }),

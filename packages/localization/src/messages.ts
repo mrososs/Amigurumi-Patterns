@@ -9,6 +9,7 @@ import * as common from './messages/common.ts';
 import * as explore from './messages/explore.ts';
 import * as home from './messages/home.ts';
 import * as library from './messages/library.ts';
+import * as notebook from './messages/notebook.ts';
 import * as onboarding from './messages/onboarding.ts';
 import * as profile from './messages/profile.ts';
 import * as reader from './messages/reader.ts';
@@ -25,6 +26,7 @@ const features = {
   explore,
   reader,
   library,
+  notebook,
   profile,
   adminShell,
   adminPatterns,

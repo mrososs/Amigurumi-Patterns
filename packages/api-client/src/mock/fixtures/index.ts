@@ -1,6 +1,7 @@
 import type { MockSeed } from '../db.ts';
 import { MOCK_IDS } from '../ids.ts';
 import { buildAdPlacements, buildAdmins, buildBroadcasts } from './admin.ts';
+import { buildDemoNotebook } from './notebook.ts';
 import { buildPatterns, designIndexOf, patternIdOf } from './patterns.ts';
 import { allPhotoKeys, buildMediaAsset } from './photos.ts';
 import { buildDemoReaderData } from './reader-data.ts';
@@ -15,6 +16,7 @@ export function createSeed(): MockSeed {
   const patterns = buildPatterns();
   const users = buildUsers();
   const demo = buildDemoReaderData(patterns);
+  const notebook = buildDemoNotebook();
   const media = allPhotoKeys().map((key) => buildMediaAsset(key, daysAgo(40)));
   const defaultNotifications = { newPatterns: true, reminders: true, announcements: true };
   return {
@@ -27,6 +29,9 @@ export function createSeed(): MockSeed {
     broadcasts: buildBroadcasts(),
     adPlacements: buildAdPlacements(),
     ...demo,
+    // The notebook delivery note's mirrored reminder sits beside the reader's own reminders.
+    notebookNotes: notebook.notebookNotes,
+    reminders: [...demo.reminders, ...notebook.reminders],
     settings: {
       featuredPatternIds: [
         patternIdOf(designIndexOf('ellie-elephant'), 'ar'),

@@ -100,6 +100,12 @@ export const en = {
       generic: 'Please check the reminder details.',
     },
     loadError: 'We could not load your reminders.',
+    notebook: {
+      badge: 'From My Notebook',
+      open: 'Open note',
+      managed: 'Change or remove this reminder in the note.',
+      paused: 'Paused',
+    },
   },
 } satisfies MessageTree;
 
@@ -203,5 +209,11 @@ export const ar: Mirror<typeof en> = {
       generic: 'تحققي من تفاصيل التذكير.',
     },
     loadError: 'تعذّر تحميل تذكيراتك.',
+    notebook: {
+      badge: 'من دفتر ملاحظاتي',
+      open: 'فتح الملاحظة',
+      managed: 'غيّري هذا التذكير أو احذفيه من الملاحظة نفسها.',
+      paused: 'متوقف مؤقتًا',
+    },
   },
 };

@@ -13,6 +13,8 @@ export const PATTERN_BASE = 2000;
 export const BROADCAST_BASE = 600;
 export const AD_BASE = 700;
 export const ANNOTATION_BASE = 5000;
+/** Notebook notes 6001+, their checklist items 6101+, linked reminders 950+. */
+export const NOTEBOOK_BASE = 6000;
 /** Ids the mock generates at runtime start here, far above every fixture range. */
 export const RUNTIME_BASE = 1_000_000;
 
@@ -34,4 +36,10 @@ export const MOCK_IDS = {
   /** The demo reader's seeded private data (for UI tests). */
   demoHighlight: uuid(ANNOTATION_BASE + 1),
   demoNote: uuid(ANNOTATION_BASE + 101),
+  /** The demo reader's notebook notes: a delivery (due date and linked reminder), a shopping list, an archived note. */
+  demoNotebookDelivery: uuid(NOTEBOOK_BASE + 1),
+  demoNotebookShopping: uuid(NOTEBOOK_BASE + 2),
+  demoNotebookArchived: uuid(NOTEBOOK_BASE + 6),
+  /** The reminder the server mirrored from the delivery note. */
+  demoNotebookReminder: uuid(950),
 } as const;

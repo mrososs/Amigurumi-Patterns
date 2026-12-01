@@ -7,6 +7,7 @@ import type {
   Highlight,
   MediaAsset,
   Notification,
+  NotebookNote,
   ReadingPreferences,
   ReadingProgress,
   Reminder,
@@ -99,6 +100,8 @@ export interface MockSeed {
   progress: Owned<ReadingProgress>[];
   highlights: Owned<Highlight>[];
   notes: Owned<StickyNote>[];
+  /** My Notebook notes (contract update 3). Private per reader. */
+  notebookNotes: Owned<NotebookNote>[];
   reminders: Owned<Reminder>[];
   notifications: Owned<Notification>[];
   readingPrefs: Record<string, ReadingPreferences>;
@@ -132,6 +135,7 @@ export interface MockDb {
   progress: Owned<ReadingProgress>[];
   highlights: Owned<Highlight>[];
   notes: Owned<StickyNote>[];
+  notebookNotes: Owned<NotebookNote>[];
   reminders: Owned<Reminder>[];
   notifications: Owned<Notification>[];
   readingPrefs: Map<string, ReadingPreferences>;
@@ -189,6 +193,7 @@ export function createMockDb(seed: MockSeed = createSeed()): MockDb {
     progress: copy.progress,
     highlights: copy.highlights,
     notes: copy.notes,
+    notebookNotes: copy.notebookNotes,
     reminders: copy.reminders,
     notifications: copy.notifications,
     readingPrefs: new Map(Object.entries(copy.readingPrefs)),

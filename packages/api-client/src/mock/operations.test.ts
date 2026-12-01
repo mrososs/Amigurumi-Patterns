@@ -435,6 +435,43 @@ const CASES = {
     (await admin(k, 'editor')).client.call('adminSetFeaturedPatterns', {
       body: { patternIds: [BUNNY, ELLIE] },
     }),
+  adminGetMedia: async (k) =>
+    (await admin(k)).client.call('adminGetMedia', { params: { id: mediaIdOf('elephant') } }),
+
+  // ── Contract update 3: My Notebook ───────────────────────────────────
+  listNotebookNotes: async (k) =>
+    (await reader(k)).client.call('listNotebookNotes', { query: { sort: 'due' } }),
+  getNotebookSummary: async (k) => (await reader(k)).client.call('getNotebookSummary'),
+  getNotebookNote: async (k) =>
+    (await reader(k)).client.call('getNotebookNote', {
+      params: { id: MOCK_IDS.demoNotebookDelivery },
+    }),
+  createNotebookNote: async (k) =>
+    (await reader(k)).client.call('createNotebookNote', {
+      body: { type: 'note', title: 'Hook sizes', body: '3 mm for amigurumi' },
+    }),
+  updateNotebookNote: async (k) => {
+    const r = await reader(k);
+    const note = await r.client.call('getNotebookNote', {
+      params: { id: MOCK_IDS.demoNotebookDelivery },
+    });
+    return r.client.call('updateNotebookNote', {
+      params: { id: note.id },
+      body: { pinned: false, expectedUpdatedAt: note.updatedAt },
+    });
+  },
+  archiveNotebookNote: async (k) =>
+    (await reader(k)).client.call('archiveNotebookNote', {
+      params: { id: MOCK_IDS.demoNotebookShopping },
+    }),
+  restoreNotebookNote: async (k) =>
+    (await reader(k)).client.call('restoreNotebookNote', {
+      params: { id: MOCK_IDS.demoNotebookArchived },
+    }),
+  deleteNotebookNote: async (k) =>
+    (await reader(k)).client.call('deleteNotebookNote', {
+      params: { id: MOCK_IDS.demoNotebookShopping },
+    }),
 } satisfies Record<OperationId, (kit: Kit) => Promise<unknown>>;
 
 /** Operations that need a database without the third ad slot, so a new placement does not clash. */
@@ -446,9 +483,9 @@ function kitFor(id: OperationId): Kit {
 }
 
 describe('mock adapter completeness', () => {
-  it('implements all 92 operations of the route table', () => {
+  it('implements all 101 operations of the route table', () => {
     const ids = routes.map((r) => r.operationId).sort();
-    expect(ids).toHaveLength(92);
+    expect(ids).toHaveLength(101);
     expect(Object.keys(createHandlers()).sort()).toEqual(ids);
     expect(Object.keys(CASES).sort()).toEqual(ids);
     for (const handler of Object.values(createHandlers())) expect(typeof handler).toBe('function');

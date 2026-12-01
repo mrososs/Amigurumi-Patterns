@@ -8,6 +8,7 @@ import {
   HighlightSchema,
   ManagedUserSchema,
   MediaAssetSchema,
+  NotebookNoteSchema,
   NotificationSchema,
   ReadingProgressSchema,
   ReminderSchema,
@@ -129,6 +130,14 @@ describe('fixtures', () => {
     mine(seed.highlights).forEach((r) => HighlightSchema.parse(withoutOwner(r)));
     mine(seed.notes).forEach((r) => StickyNoteSchema.parse(withoutOwner(r)));
     mine(seed.reminders).forEach((r) => ReminderSchema.parse(withoutOwner(r)));
+    mine(seed.notebookNotes).forEach((n) => NotebookNoteSchema.parse(withoutOwner(n)));
+    // Every notebook reminder row points at a note of the same reader that carries that reminder.
+    for (const reminder of mine(seed.reminders).filter((r) => r.notebookNoteId)) {
+      const linked = seed.notebookNotes.find((n) => n.id === reminder.notebookNoteId);
+      expect(linked?.userId).toBe(MOCK_IDS.demoUser);
+      expect(linked?.reminder).toMatchObject({ date: reminder.date, time: reminder.time });
+      expect(reminder.repeat).toBe('once');
+    }
     mine(seed.notifications).forEach((r) => NotificationSchema.parse(withoutOwner(r)));
     expect(mine(seed.favorites).length).toBeGreaterThanOrEqual(5);
     expect(mine(seed.progress).some((p) => p.completedAt !== null)).toBe(true);

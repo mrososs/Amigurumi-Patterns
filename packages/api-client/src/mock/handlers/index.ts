@@ -11,6 +11,7 @@ import { authHandlers } from './auth.ts';
 import { catalogueHandlers } from './catalogue.ts';
 import { engagementHandlers } from './engagement.ts';
 import { libraryHandlers } from './library.ts';
+import { notebookHandlers } from './notebook.ts';
 import { profileHandlers } from './profile.ts';
 import { rawHandlers } from './raw.ts';
 
@@ -26,6 +27,7 @@ export function createHandlers(): MockHandlers {
     ...libraryHandlers,
     ...annotationHandlers,
     ...engagementHandlers,
+    ...notebookHandlers,
     ...adminAuthHandlers,
     ...adminPatternHandlers,
     ...adminTaxonomyHandlers,

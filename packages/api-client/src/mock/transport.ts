@@ -72,7 +72,14 @@ function parseRequest(route: RouteDef, request: ApiRequest): Parsed | ErrorReply
     else details.push(...issues(r.error));
   }
   if (route.query) {
-    const r = route.query.safeParse(request.query);
+    // On the wire every query value is a string (the HTTP transport stringifies), so the mock does the same.
+    const wire = Object.fromEntries(
+      Object.entries(request.query).map(([key, value]) => [
+        key,
+        typeof value === 'boolean' || typeof value === 'number' ? String(value) : value,
+      ]),
+    );
+    const r = route.query.safeParse(wire);
     if (r.success) parsed.query = r.data;
     else details.push(...issues(r.error));
   } else {

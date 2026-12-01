@@ -1,7 +1,7 @@
 import type { Mirror, MessageTree } from '../types.ts';
 
 /**
- * Pattern reader: top bar, article chrome, contents, selection toolbar, notes, voice reader (prototype), appearance.
+ * Pattern reader: top bar, article chrome, contents, selection toolbar, notes, voice reader (native Android voice, browser preview), appearance.
  * Copy follows the design canvas (MEN/MAR-13…23). Arabic addresses the reader in the feminine, as the design does.
  */
 export const en = {
@@ -51,10 +51,13 @@ export const en = {
   },
   protection: {
     title: 'Protected pattern',
-    web: 'Copy and sharing are off for this pattern. Screen-capture blocking is only possible in the Android app, so here this is a deterrent, not a guarantee.',
-    native:
-      'Copy and sharing are off for this pattern. Screenshots and the recent-apps preview are blocked on this device. This is a deterrent and cannot be guaranteed on rooted or mirrored devices.',
-    copyOff: 'Copy and sharing are off for this pattern',
+    enforced: 'Pattern content is protected. Screenshots are disabled while reading.',
+    webOnly:
+      'Screenshot protection works in the Android app only. In a browser this page cannot stop screenshots.',
+    checking: 'Preparing the protected reader',
+    failedTitle: 'Screenshot protection could not be turned on',
+    failedBody:
+      'The instructions stay hidden until screenshot protection is active. Check that the app is up to date, then try again.',
   },
   contents: {
     title: 'Contents',
@@ -158,16 +161,53 @@ export const en = {
     title: 'Voice reader',
     listening: 'Listening · {rate}×',
     paused: 'Paused · {rate}×',
-    prototype:
-      'Prototype: simulated voice. Native Android text-to-speech comes later and has not been tested on a device.',
-    prototypeShort: 'Prototype voice',
+    loading: 'Preparing the voice…',
+    finished: 'Finished reading',
+    statusMissing: 'Voice not available',
+    statusError: 'Voice stopped',
+    engine: {
+      android: {
+        short: 'Android voice',
+        note: 'Read aloud by the text-to-speech engine installed on this phone. Voice quality depends on the voices you have installed.',
+      },
+      browser: {
+        short: 'Browser voice (preview)',
+        note: 'Preview only: this is your browser’s voice, not the Android app voice. Voices and quality differ between browsers.',
+      },
+      simulated: {
+        short: 'Simulated, no sound',
+        note: 'Prototype: this browser has no speech, so the reader only simulates reading and makes no sound.',
+      },
+    },
+    missing: {
+      dataTitle: 'The {language} voice is not installed',
+      dataBody:
+        'This phone does not have the {language} voice data yet. Install it, then come back and check again. Nothing will be read in another language.',
+      unsupportedTitle: 'This phone cannot read {language}',
+      unsupportedBody:
+        'The current voice engine does not support {language}. You can choose or install another text-to-speech engine in the phone settings. Nothing will be read in another language.',
+      noEngineTitle: 'No voice engine found',
+      noEngineBody:
+        'No text-to-speech engine is available. Install one in the phone settings, then check again.',
+      install: 'Install voice data',
+      webHint: 'Install a {language} voice in your system or browser settings, then check again.',
+      installFailed:
+        'Could not open the voice settings. Open Settings, then Language and input, then Text-to-speech output.',
+      recheck: 'Check again',
+    },
+    error: {
+      title: 'The voice stopped',
+      engine: 'The voice engine reported a problem.',
+      network: 'This voice needs an internet connection, which is not available.',
+      audioFocus: 'Another app is using the audio right now, for example during a call.',
+      timeout: 'The voice engine did not start. It may still be loading.',
+    },
     nowSpeaking: 'Now speaking · paragraph {current} of {total}',
     play: 'Play',
     pause: 'Pause',
-    back15: 'Back 15 seconds',
-    forward15: 'Forward 15 seconds',
     previous: 'Previous paragraph',
     next: 'Next paragraph',
+    repeat: 'Repeat this paragraph',
     speed: 'Speed',
     sleepTimer: 'Sleep timer',
     sleepOff: 'Off',
@@ -178,9 +218,12 @@ export const en = {
     stop: 'Stop listening',
     progress: 'Listening progress',
     voiceLanguage: 'Voice language',
-    voiceName: '{language} · simulated',
+    voiceName: '{language}',
+    voiceNameTag: '{language} · {tag}',
     languageNote:
-      'Voice language is separate from translation. Choosing a voice never changes the article text.',
+      'The voice reads in the language of the pattern. Voice language is separate from translation, and it never changes the article text.',
+    digitsNote:
+      'Numbers written with Western digits, such as stitch counts, are read by the Arabic voice. How abbreviations like sc or inc sound depends on the voice.',
     emptyArticle: 'There is no text to read in this pattern.',
   },
   appearance: {
@@ -260,10 +303,13 @@ export const ar: Mirror<typeof en> = {
   },
   protection: {
     title: 'باترون محمي',
-    web: 'النسخ والمشاركة متوقفان لهذا الباترون. منع لقطات الشاشة ممكن فقط في تطبيق أندرويد، لذا هنا الحماية رادعة وليست مضمونة.',
-    native:
-      'النسخ والمشاركة متوقفان لهذا الباترون، ولقطات الشاشة ومعاينة التطبيقات الأخيرة محجوبة على هذا الجهاز. الحماية رادعة ولا يمكن ضمانها على الأجهزة المعدَّلة أو المعكوسة.',
-    copyOff: 'النسخ والمشاركة متوقفان لهذا الباترون',
+    enforced: 'محتوى هذا الباترون محمي بحقوق النشر، لذلك لا يمكن تصوير الشاشة أثناء القراءة.',
+    webOnly:
+      'حماية لقطات الشاشة تعمل في تطبيق أندرويد فقط. في المتصفح لا تستطيع هذه الصفحة منع لقطات الشاشة.',
+    checking: 'جارٍ تجهيز القارئ المحمي',
+    failedTitle: 'تعذّر تفعيل حماية لقطات الشاشة',
+    failedBody:
+      'تبقى تعليمات الباترون مخفية إلى أن تعمل حماية لقطات الشاشة. تأكدي من تحديث التطبيق ثم أعيدي المحاولة.',
   },
   contents: {
     title: 'الفهرس',
@@ -368,16 +414,53 @@ export const ar: Mirror<typeof en> = {
     title: 'القارئ الصوتي',
     listening: 'جارٍ الاستماع · {rate}×',
     paused: 'متوقف مؤقتًا · {rate}×',
-    prototype:
-      'نموذج أولي: صوت تجريبي محاكى. القراءة الصوتية الأصلية على أندرويد ستأتي لاحقًا ولم تُختبر على جهاز بعد.',
-    prototypeShort: 'صوت تجريبي',
+    loading: 'جارٍ تجهيز الصوت…',
+    finished: 'انتهت القراءة',
+    statusMissing: 'الصوت غير متاح',
+    statusError: 'توقف الصوت',
+    engine: {
+      android: {
+        short: 'صوت أندرويد',
+        note: 'تُقرأ بمحرّك تحويل النص إلى كلام المثبّت على هذا الهاتف. تعتمد جودة الصوت على الأصوات المثبّتة لديك.',
+      },
+      browser: {
+        short: 'صوت المتصفح (معاينة)',
+        note: 'معاينة فقط: هذا صوت المتصفح وليس صوت تطبيق أندرويد. تختلف الأصوات وجودتها بين المتصفحات.',
+      },
+      simulated: {
+        short: 'محاكاة بدون صوت',
+        note: 'نموذج أولي: هذا المتصفح لا يدعم القراءة الصوتية، لذلك يحاكي القارئ القراءة فقط دون إصدار صوت.',
+      },
+    },
+    missing: {
+      dataTitle: 'صوت {language} غير مثبّت',
+      dataBody:
+        'لا تتوفر على هذا الهاتف بيانات صوت {language} بعد. ثبّتيها ثم عودي وتحققي مرة أخرى. لن تُقرأ الفقرات بلغة أخرى.',
+      unsupportedTitle: 'هذا الهاتف لا يدعم القراءة بلغة {language}',
+      unsupportedBody:
+        'محرّك الصوت الحالي لا يدعم {language}. يمكنك اختيار محرّك آخر لتحويل النص إلى كلام أو تثبيته من إعدادات الهاتف. لن تُقرأ الفقرات بلغة أخرى.',
+      noEngineTitle: 'لم يُعثر على محرّك صوت',
+      noEngineBody:
+        'لا يوجد محرّك لتحويل النص إلى كلام. ثبّتي واحدًا من إعدادات الهاتف ثم تحققي مرة أخرى.',
+      install: 'تثبيت بيانات الصوت',
+      webHint: 'ثبّتي صوت {language} من إعدادات النظام أو المتصفح ثم تحققي مرة أخرى.',
+      installFailed:
+        'تعذّر فتح إعدادات الصوت. افتحي الإعدادات، ثم اللغة والإدخال، ثم إخراج تحويل النص إلى كلام.',
+      recheck: 'تحقّقي مرة أخرى',
+    },
+    error: {
+      title: 'توقف الصوت',
+      engine: 'أبلغ محرّك الصوت عن مشكلة.',
+      network: 'يحتاج هذا الصوت إلى اتصال بالإنترنت وهو غير متاح الآن.',
+      audioFocus: 'تطبيق آخر يستخدم الصوت الآن، مثل مكالمة هاتفية.',
+      timeout: 'لم يبدأ محرّك الصوت. ربما ما زال قيد التحميل.',
+    },
     nowSpeaking: 'يُقرأ الآن · الفقرة {current} من {total}',
     play: 'تشغيل',
     pause: 'إيقاف مؤقت',
-    back15: 'رجوع ١٥ ثانية',
-    forward15: 'تقديم ١٥ ثانية',
     previous: 'الفقرة السابقة',
     next: 'الفقرة التالية',
+    repeat: 'إعادة هذه الفقرة',
     speed: 'السرعة',
     sleepTimer: 'مؤقّت النوم',
     sleepOff: 'إيقاف',
@@ -388,8 +471,11 @@ export const ar: Mirror<typeof en> = {
     stop: 'إيقاف الاستماع',
     progress: 'تقدّم الاستماع',
     voiceLanguage: 'لغة الصوت',
-    voiceName: '{language} · محاكاة',
-    languageNote: 'لغة الصوت منفصلة عن الترجمة. اختيار الصوت لا يغيّر نص المقال.',
+    voiceName: '{language}',
+    voiceNameTag: '{language} · {tag}',
+    languageNote: 'يقرأ الصوت بلغة الباترون. لغة الصوت منفصلة عن الترجمة، ولا تغيّر نص المقال أبدًا.',
+    digitsNote:
+      'الأرقام المكتوبة بالأرقام الغربية، مثل عدد الغرز، يقرؤها الصوت العربي. يعتمد نطق الاختصارات مثل sc أو inc على الصوت.',
     emptyArticle: 'لا يوجد نص للقراءة في هذا الباترون.',
   },
   appearance: {
