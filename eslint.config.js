@@ -14,6 +14,9 @@ export default tseslint.config(
       '**/.turbo/**',
       '**/.wrangler/**',
       'assets-private/**',
+      // generated native project (Gradle output, copied web bundle): not source
+      'apps/mobile/android/**',
+      'client-demo/**',
       'docs/integration/openapi.yaml',
       '**/playwright-report/**',
       '**/test-results/**',

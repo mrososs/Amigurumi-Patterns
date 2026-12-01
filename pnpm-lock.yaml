@@ -203,6 +203,9 @@ importers:
       '@amigurumi/ui':
         specifier: workspace:*
         version: link:../../packages/ui
+      '@capacitor/android':
+        specifier: ^9.0.0
+        version: 9.0.0(@capacitor/core@9.0.0)
       '@capacitor/core':
         specifier: ^9.0.0
         version: 9.0.0
@@ -353,6 +356,12 @@ importers:
 
   tests/e2e:
     dependencies:
+      '@amigurumi/api-client':
+        specifier: workspace:*
+        version: link:../../packages/api-client
+      '@amigurumi/article-schema':
+        specifier: workspace:*
+        version: link:../../packages/article-schema
       '@amigurumi/contracts':
         specifier: workspace:*
         version: link:../../packages/contracts
@@ -477,6 +486,11 @@ packages:
 
   '@cacheable/utils@2.5.0':
     resolution: {integrity: sha512-buipgOVDkkPXNR5+xBpDw7Zk2n1EvU7qBJCNUcL7rhQ//kfpOXPAvQ511Os0vpLYJ1pZnvudNytkQt2hst3wqA==}
+
+  '@capacitor/android@9.0.0':
+    resolution: {integrity: sha512-Utw6UPfVUytTRgcaN7ijBci8YJGLqQnzpvfYIvmSwjm/3h4i9AHoUNlae+rlCoDbgXfVTYpoCkH9Z+hthLZDmQ==}
+    peerDependencies:
+      '@capacitor/core': ^9.0.0
 
   '@capacitor/cli@9.0.0':
     resolution: {integrity: sha512-TrhLREreSMRntQeQd2vNJRgj8JkI6oELhjvSYQihA9Otjek76gd+gbG248+xKUBXwb0q6YDm+eRceC+KnFDbIg==}
@@ -3839,6 +3853,10 @@ snapshots:
     dependencies:
       hashery: 1.5.1
       keyv: 5.6.0
+
+  '@capacitor/android@9.0.0(@capacitor/core@9.0.0)':
+    dependencies:
+      '@capacitor/core': 9.0.0
 
   '@capacitor/cli@9.0.0':
     dependencies:

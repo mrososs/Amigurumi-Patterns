@@ -10,6 +10,8 @@
     "report": "playwright show-report"
   },
   "dependencies": {
+    "@amigurumi/api-client": "workspace:*",
+    "@amigurumi/article-schema": "workspace:*",
     "@amigurumi/contracts": "workspace:*",
     "zod": "^4.6.7"
   }
