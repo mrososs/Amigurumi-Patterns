@@ -7,7 +7,7 @@
 //
 // A <figure data-shot="mobile/NAME"> is replaced by screenshots/mobile-ar/NN-NAME.png, and "dashboard/NAME" by
 // screenshots/dashboard/ar-NN-NAME.png. A missing screenshot is an error: no guide goes out with an empty picture.
-import { readdirSync, readFileSync, writeFileSync, mkdirSync, existsSync } from 'node:fs';
+import { readdirSync, readFileSync, mkdirSync, existsSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { chromium } from '@playwright/test';
 
