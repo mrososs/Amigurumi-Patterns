@@ -29,13 +29,13 @@ Admin sign-in failed against the real server (the session cookie was dropped); s
 
 ## Not tested (and why)
 
-| Area                                                                                          | Why                                                                  |
-| --------------------------------------------------------------------------------------------- | -------------------------------------------------------------------- |
-| Screenshot protection, voice reader, splash, icon, real WebView layout, rotation, back button | needs an Android device                                              |
-| Staying signed in after closing the app                                                       | not built: you sign in again each time (session kept in memory only) |
-| Email delivery, push, ads                                                                     | no provider accounts, not in this demo                               |
-| Imported content on staging                                                                   | imported after the release                                           |
-| Screen-reader accessibility, low-end phones, other browsers                                   | not done                                                             |
+| Area                                                                                          | Why                                         |
+| --------------------------------------------------------------------------------------------- | ------------------------------------------- |
+| Screenshot protection, voice reader, splash, icon, real WebView layout, rotation, back button | needs an Android device                     |
+| Staying signed in after closing the app                                                       | implemented and unit-tested, needs a device |
+| Email delivery, push, ads                                                                     | no provider accounts, not in this demo      |
+| Imported content on staging                                                                   | imported after the release                  |
+| Screen-reader accessibility, low-end phones, other browsers                                   | not done                                    |
 
 ## Screenshots
 
