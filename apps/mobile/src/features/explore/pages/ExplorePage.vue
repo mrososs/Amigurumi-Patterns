@@ -72,7 +72,7 @@ async function refresh(): Promise<void> {
         />
         <div v-else class="mb-explore__grid">
           <CategoryTile
-            v-for="category in index.categories.value"
+            v-for="category in index.visibleCategories.value"
             :key="category.id"
             :category="category"
             :cover="index.coverOf(category.id)"

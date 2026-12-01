@@ -17,6 +17,9 @@ export function useCategoryIndex() {
     [...(categoriesQuery.data.value?.items ?? [])].sort((a, b) => a.sortOrder - b.sortOrder),
   );
 
+  /** What readers browse: a category with no published pattern is never offered (it would open an empty page). */
+  const visibleCategories = computed(() => categories.value.filter((c) => c.patternCount > 0));
+
   const coverByCategory = computed(() => {
     const map = new Map<string, MediaRef>();
     const feed = feedQuery.data.value;
@@ -36,5 +39,5 @@ export function useCategoryIndex() {
     return own ?? coverByCategory.value.get(categoryId) ?? null;
   }
 
-  return { categories, nameOf, coverOf, query: categoriesQuery };
+  return { categories, visibleCategories, nameOf, coverOf, query: categoriesQuery };
 }

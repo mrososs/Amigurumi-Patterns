@@ -51,12 +51,12 @@ const homeAd = computed(() => forSlot('home-between-sections'));
         <WeeklyHero v-if="hero" :pattern="hero" :category-name="index.nameOf(hero.categoryId)" />
 
         <nav
-          v-if="index.categories.value.length > 0"
+          v-if="index.visibleCategories.value.length > 0"
           class="mb-bubbles"
           :aria-label="t('home.categories')"
         >
           <CategoryBubble
-            v-for="category in index.categories.value"
+            v-for="category in index.visibleCategories.value"
             :key="category.id"
             :category="category"
             :cover="index.coverOf(category.id)"

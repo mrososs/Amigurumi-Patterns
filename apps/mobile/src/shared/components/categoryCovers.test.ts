@@ -145,3 +145,31 @@ describe('category tile and bubble', () => {
     expect(bubble.wrapper.text()).toContain('Category 4');
   });
 });
+
+describe('empty categories', () => {
+  const Browse = defineComponent({
+    setup() {
+      const index = useCategoryIndex();
+      return () =>
+        h('div', [
+          h(
+            'ul',
+            { 'data-testid': 'offered' },
+            index.visibleCategories.value.map((c) => h('li', c.slug)),
+          ),
+          h('p', { 'data-testid': 'name-of-empty' }, index.nameOf(ID(5))),
+        ]);
+    },
+  });
+
+  it('are never offered for browsing, but their name can still be looked up', async () => {
+    const transport: Transport = (request) =>
+      request.operationId === 'listCategories'
+        ? reply(200, { items: [category(1), category(5, { patternCount: 0 })] })
+        : backend()(request);
+    const { wrapper } = await mountWithApp(Browse, { transport, routes });
+    await settle();
+    expect(wrapper.get('[data-testid="offered"]').text()).toBe('cat-1');
+    expect(wrapper.get('[data-testid="name-of-empty"]').text()).not.toBe('');
+  });
+});

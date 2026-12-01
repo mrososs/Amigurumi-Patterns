@@ -114,7 +114,8 @@ report.categories = categories.map((c) => ({
   patterns: c.patternCount,
 }));
 for (const c of categories)
-  if (c.patternCount === 0) fail(`category ${c.slug}`, 'is empty (no published pattern)');
+  if (c.patternCount === 0)
+    warn(`category ${c.slug}`, 'has no published pattern (the app hides it)');
 
 const byLocale = {};
 for (const locale of ['ar', 'en']) byLocale[locale] = await allPatterns(locale);
