@@ -13,6 +13,7 @@ import type { Highlight, Reminder, StickyNote } from '@amigurumi/contracts';
 import { DEFAULT_READING_PREFERENCES } from '@amigurumi/contracts';
 import { requireUser, type HandlerMap } from '../routes/define.ts';
 import { getPublished, mediaBaseUrl, PUBLISHED, toSummaries } from '../services/patterns.ts';
+import type { Db } from '../db/client.ts';
 import { ApiException, conflict, notFound } from '../utils/errors.ts';
 import { nowIso, uuidv7 } from '../utils/ids.ts';
 
@@ -53,7 +54,18 @@ const toReminder = (r: typeof reminders.$inferSelect): Reminder => ({
   timezone: r.timezone,
   enabled: r.enabled,
   createdAt: r.createdAt,
+  ...(r.notebookNoteId ? { notebookNoteId: r.notebookNoteId } : {}),
 });
+
+/** Reminders that mirror a notebook note are managed only through the note. */
+async function assertNotLinked(db: Db, userId: string, id: string): Promise<void> {
+  const [row] = await db
+    .select({ link: reminders.notebookNoteId })
+    .from(reminders)
+    .where(and(eq(reminders.id, id), eq(reminders.userId, userId)))
+    .limit(1);
+  if (row?.link) throw conflict('This reminder belongs to a notebook note. Change it in the note');
+}
 
 const toProgress = (r: typeof readingProgress.$inferSelect) => ({
   patternId: r.patternId,
@@ -437,6 +449,7 @@ export const libraryHandlers: HandlerMap = {
   async updateReminder({ db, user, params, body }) {
     const { userId } = requireUser({ user });
     if (body.patternId) await getPublished(db, body.patternId);
+    await assertNotLinked(db, userId, params.id);
     const [row] = await db
       .update(reminders)
       .set({
@@ -457,6 +470,7 @@ export const libraryHandlers: HandlerMap = {
 
   async deleteReminder({ db, user, params }) {
     const { userId } = requireUser({ user });
+    await assertNotLinked(db, userId, params.id);
     const removed = await db
       .delete(reminders)
       .where(and(eq(reminders.id, params.id), eq(reminders.userId, userId)))

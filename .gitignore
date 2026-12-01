@@ -53,3 +53,10 @@ tests/e2e/screenshots/
 tests/e2e/test-results-live/
 tests/e2e/playwright-report-live/
 tests/e2e/live-results.json
+
+# local backups taken by release-staging (may contain password hashes)
+.backups/
+
+# imported client content is never committed
+.import-cache/
+.demo-credentials/

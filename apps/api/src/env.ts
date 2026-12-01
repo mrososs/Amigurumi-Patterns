@@ -54,6 +54,8 @@ export interface Variables {
   db: Db;
   config: AppConfig;
   principal: Principal | null;
+  /** A handler may pick another 2xx declared by its route (e.g. 200 vs 201 for an idempotent create). */
+  successStatus?: 200 | 201;
 }
 
 export interface AppEnv {
