@@ -33,6 +33,7 @@ describe('update 2: new operations', () => {
     ['adminGetSettings', 'get', '/admin/settings', 'admin'],
     ['adminUpdateSettings', 'patch', '/admin/settings', 'admin'],
     ['adminSetFeaturedPatterns', 'put', '/admin/featured-patterns', 'admin'],
+    ['adminGetMedia', 'get', '/admin/media/{id}', 'admin'],
   ])('%s is %s %s (%s)', (id, method, path, auth) => {
     const route = byId(id);
     expect(route, id).toBeDefined();
