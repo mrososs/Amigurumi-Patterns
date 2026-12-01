@@ -446,6 +446,44 @@ async function uploadImage(url, alt, post) {
   return target.body.mediaId;
 }
 
+// --category-covers: give every category WITHOUT a cover the cover photograph of its newest published pattern, so API
+// clients can show a category tile photo. Only categories with a published pattern are touched; nothing is deleted.
+if (flag('--category-covers')) {
+  const published = [];
+  for (let page = 1; ; page += 1) {
+    const r = await api(`/admin/patterns?status=published&sort=updated&page=${page}&pageSize=100`, {
+      expect: [200],
+    });
+    published.push(...r.body.items);
+    if (!r.body.hasMore) break;
+  }
+  const catsNow = (await api('/categories', { expect: [200] })).body.items;
+  let changed = 0;
+  for (const c of catsNow) {
+    if (c.coverMediaId) continue;
+    const newest = published
+      .filter((p) => p.categoryId === c.id && p.cover)
+      .sort((a, b) => (b.publishedAt ?? '').localeCompare(a.publishedAt ?? ''))[0];
+    if (!newest) continue;
+    await api(`/admin/categories/${c.id}`, {
+      method: 'PUT',
+      json: {
+        slug: c.slug,
+        name: c.name,
+        description: c.description,
+        coverMediaId: newest.cover.id,
+        sortOrder: c.sortOrder,
+      },
+      expect: [200],
+    });
+    changed += 1;
+    console.log(`  ✓ cover set for category ${c.slug}`);
+  }
+  console.log(`\nCategory covers set for ${changed} categories.`);
+  await api('/admin/auth/logout', { method: 'POST' });
+  process.exit(0);
+}
+
 if (flag('--rebuild')) {
   const media = [];
   for (let page = 1; ; page += 1) {
