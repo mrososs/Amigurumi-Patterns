@@ -125,6 +125,14 @@ if (!info.includes(DB_ID)) fail(`Database id mismatch: ${DB_NAME} is not ${DB_ID
 say(`  ✓ account ${ACCOUNT_ID}, database ${DB_NAME} (${DB_ID})`);
 
 // ── 2. backup ────────────────────────────────────────────────────────────
+// --admin-only: redeploy just the dashboard (static build) without touching data or the API Worker.
+if (argv.includes('--admin-only')) {
+  if (!adminDistArg) fail('--admin-only needs --admin-dist <build directory>.');
+  await deployDashboard();
+  say('\nDashboard redeployed. The API Worker and the database were not touched.');
+  process.exit(0);
+}
+
 step(2, 'Record a rollback point and export a backup');
 const stamp = new Date().toISOString().replace(/[:.]/g, '-');
 const backupDir = join(apiDir, '.backups');
@@ -242,7 +250,9 @@ if (guard.status !== 0) fail('The deployment guard refused the deployment.');
 wrangler(['deploy', '--env', 'staging'], { inherit: true });
 
 // ── 6b. admin dashboard (optional) ───────────────────────────────────────
-if (adminDistArg) {
+if (adminDistArg) await deployDashboard();
+
+async function deployDashboard() {
   say('\n[6b] Deploy the admin dashboard Worker (amigurumi-admin-staging)');
   const dist = resolve(adminDistArg);
   if (!existsSync(join(dist, 'index.html')))
