@@ -2,6 +2,7 @@
 // sends `X-Amigurumi-Client: admin` and the dashboard Origin like the browser does, and validates responses with the
 // contract schemas. Also: unauthenticated (public) reads and the local rate-limit reset.
 import { execSync } from 'node:child_process';
+import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import {
   AdminPatternSchema,
@@ -23,6 +24,39 @@ export const SEEDED_ADMINS = {
   editor: { email: 'editor@example.test', password: 'Synthetic-Admin-Pass-1' },
   analyst: { email: 'analyst@example.test', password: 'Synthetic-Admin-Pass-1' },
 } as const;
+
+/**
+ * The administrator the tests sign in as. Locally that is the seeded synthetic owner. On staging it is the TEMPORARY
+ * test owner that the backend session provisioned for tests, read from the git-ignored `.env.e2e.local`
+ * (E2E_ADMIN_EMAIL / E2E_ADMIN_PASSWORD) or the environment. The values are never printed or logged.
+ */
+function readEnvFile(): Record<string, string> {
+  try {
+    const text = readFileSync(resolve(import.meta.dirname, '../../../.env.e2e.local'), 'utf8');
+    return Object.fromEntries(
+      text
+        .split(/\r?\n/)
+        .map((line) => /^\s*([A-Z0-9_]+)\s*=\s*(.*?)\s*$/.exec(line))
+        .filter((m): m is RegExpExecArray => m !== null)
+        .map((m) => [m[1] ?? '', (m[2] ?? '').replace(/^"|"$/g, '')]),
+    );
+  } catch {
+    return {};
+  }
+}
+
+export function ownerCredentials(): { email: string; password: string } {
+  if (currentTarget() !== 'staging') return SEEDED_ADMINS.owner;
+  const file = readEnvFile();
+  const email = process.env.E2E_ADMIN_EMAIL ?? file.E2E_ADMIN_EMAIL;
+  const password = process.env.E2E_ADMIN_PASSWORD ?? file.E2E_ADMIN_PASSWORD;
+  if (!email || !password) {
+    throw new Error(
+      'Staging admin tests need E2E_ADMIN_EMAIL and E2E_ADMIN_PASSWORD (git-ignored .env.e2e.local or the environment)',
+    );
+  }
+  return { email, password };
+}
 
 export interface Raw {
   status: number;
@@ -108,7 +142,8 @@ export class AdminApi {
   }
 
   static owner(): Promise<AdminApi> {
-    return AdminApi.login(SEEDED_ADMINS.owner.email, SEEDED_ADMINS.owner.password);
+    const owner = ownerCredentials();
+    return AdminApi.login(owner.email, owner.password);
   }
 
   /** The cookie value (to prove a browser session is the same one, or to revoke it from outside). */
