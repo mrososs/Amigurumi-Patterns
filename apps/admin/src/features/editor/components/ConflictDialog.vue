@@ -4,8 +4,10 @@ import { useI18n } from 'vue-i18n';
 import { AgButton } from '@amigurumi/ui';
 import { formatDate, formatTime } from '@amigurumi/localization';
 import { useEditorContext } from '../composables/context.ts';
+import type { SaveOutcome } from '../composables/usePatternDraft.ts';
 import EditorDialog from './EditorDialog.vue';
 
+const emit = defineEmits<{ kept: [outcome: SaveOutcome] }>();
 const { t } = useI18n();
 const { draft, uiLocale } = useEditorContext();
 
@@ -25,7 +27,7 @@ async function reload() {
 async function keep() {
   busy.value = 'keep';
   try {
-    await draft.keepMine();
+    emit('kept', await draft.keepMine());
   } finally {
     busy.value = null;
   }

@@ -10,7 +10,7 @@ import { provideEditorContext } from '../composables/context.ts';
 import { useArticleEditor, type ArticleEditorHandle } from '../composables/useArticleEditor.ts';
 import { useLeaveGuard } from '../composables/useLeaveGuard.ts';
 import { createMediaRegistry, preloadMedia } from '../composables/useMediaCatalog.ts';
-import { usePatternDraft } from '../composables/usePatternDraft.ts';
+import { usePatternDraft, type SaveOutcome } from '../composables/usePatternDraft.ts';
 import { usePublishFlow } from '../composables/usePublishFlow.ts';
 import { useTaxonomy } from '../composables/useTaxonomy.ts';
 import { useToasts } from '../composables/useToasts.ts';
@@ -134,6 +134,12 @@ async function onSave() {
       navigatingAfterCreate = false;
     }
   } else if (outcome === 'blocked') toasts.push('error', 'adminEditor.toast.blocked');
+  else if (outcome === 'error') toasts.push('error', 'adminEditor.toast.saveFailed');
+}
+
+/** "Keep mine" in the conflict dialog saved (or failed to save) the local edit: say so, as a manual save does. */
+function onKept(outcome: SaveOutcome) {
+  if (outcome === 'saved') toasts.push('success', 'adminEditor.toast.saved');
   else if (outcome === 'error') toasts.push('error', 'adminEditor.toast.saveFailed');
 }
 
@@ -268,7 +274,7 @@ const titleError = computed(() =>
       @confirm="confirmLifecycle"
       @cancel="lifecycleKind = null"
     />
-    <ConflictDialog />
+    <ConflictDialog @kept="onKept" />
     <LeaveDialog :open="leave.dialogOpen.value" @answer="leave.answer" />
     <ToastStack :toasts="toasts.toasts.value" @dismiss="toasts.dismiss" />
   </div>

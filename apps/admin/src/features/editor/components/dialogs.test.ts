@@ -99,6 +99,8 @@ describe('revision conflict dialog', () => {
     expect(body.expectedRevision).toBe(4);
     expect(draft.saveState.value).toBe('saved');
     expect(wrapper.find('[role="alertdialog"]').exists()).toBe(false);
+    // the editor learns the outcome, so it can confirm the save like a manual one
+    expect(wrapper.findComponent(ConflictDialog).emitted('kept')).toEqual([['saved']]);
   });
 
   it('can be postponed without choosing', async () => {

@@ -1,12 +1,14 @@
 import type { App } from 'vue';
 import { QueryClient, VueQueryPlugin } from '@tanstack/vue-query';
 import {
+  createApiClient,
   createApiClientFromEnv,
   isApiClientError,
   provideApiClient,
   type ApiClient,
 } from '@amigurumi/api-client';
 import { env } from './env.ts';
+import { createAdminHttpTransport } from './admin-transport.ts';
 import { guardAdminClient } from './session-expiry.ts';
 
 export function createQueryClient(): QueryClient {
@@ -30,12 +32,15 @@ export async function installApi(
   app: App,
 ): Promise<{ client: ApiClient; queryClient: QueryClient }> {
   // A 401 on any admin call mid-session ends the session in the UI (see session-expiry.ts).
-  const client = guardAdminClient(
-    await createApiClientFromEnv(env, {
-      clientKind: 'admin',
-      validateResponses: import.meta.env.DEV,
-    }),
-  );
+  const validateResponses = import.meta.env.DEV;
+  const base =
+    env.apiMode === 'mock' || !env.apiBaseUrl
+      ? await createApiClientFromEnv(env, { clientKind: 'admin', validateResponses })
+      : createApiClient({
+          transport: createAdminHttpTransport({ baseUrl: env.apiBaseUrl }),
+          validateResponses,
+        });
+  const client = guardAdminClient(base);
   const queryClient = createQueryClient();
   provideApiClient(app, client);
   app.use(VueQueryPlugin, { queryClient });
