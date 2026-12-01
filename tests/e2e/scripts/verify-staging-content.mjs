@@ -191,6 +191,15 @@ async function verifyPattern(summary) {
   if (rec.images === 0) warn(where, 'article has no inline photographs');
   if (/<\/?(p|div|span|br|img|table)\b/i.test(textOf(doc)))
     fail(where, 'article text contains raw HTML tags');
+  // formatting characters from the source (Markdown or HTML entities) that survived the import as visible text
+  const markup =
+    textOf(doc).match(/\*\*|__|(?:^|\s)#{1,6}\s|&(?:nbsp|amp|lt|gt|quot);|\]\(https?:/g) ?? [];
+  rec.markupLeftovers = markup.length;
+  if (markup.length > 0)
+    fail(
+      where,
+      `article text has ${String(markup.length)} leftover markup marker(s), first: "${markup[0]?.trim() ?? ''}"`,
+    );
   if (/[�]/.test(textOf(doc)))
     fail(where, 'article text contains replacement characters (encoding damage)');
   for (const ref of Object.values(detail.media ?? {}))
