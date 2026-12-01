@@ -14,7 +14,7 @@ import {
   publicRequest,
   publicSnapshot,
   revokeAdminSession,
-  SEEDED_ADMINS,
+  ownerCredentials,
   sweepE2eLeftovers,
 } from '../../helpers/admin';
 import {
@@ -148,7 +148,7 @@ test('publishing journey: admin writes and publishes, readers read, annotate, su
     await page.goto('/login');
     await settle(page);
     await shot(page, testInfo, 'admin-00-login');
-    await loginUi(page, SEEDED_ADMINS.owner);
+    await loginUi(page, ownerCredentials());
     await expect(page).not.toHaveURL(/\/login/);
     await shot(page, testInfo, 'admin-01-signed-in');
 
