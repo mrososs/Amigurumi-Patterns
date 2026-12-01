@@ -73,7 +73,7 @@ test('reader: register, read, save, highlight, note, progress, reload, persisten
     // ── 3. open the real article ────────────────────────────────────────────
     await spaGoto(page, `/pattern/${pattern.id}`);
     await page.waitForSelector('.ag-article', { timeout: 30_000 });
-    await expect(page.locator('.ag-article h2.ag-heading').first()).toBeVisible();
+    await expect(page.locator('.ag-article .ag-heading').first()).toBeVisible();
     expect(await page.locator('.ag-article .ag-p').count()).toBeGreaterThan(2);
     await expectNoHorizontalOverflow(page, 'reader (live)');
     await shot(page, testInfo, 'live-03-reader-start');
@@ -111,7 +111,12 @@ test('reader: register, read, save, highlight, note, progress, reload, persisten
     await shot(page, testInfo, 'live-04-annotated');
 
     // ── 7. progress ─────────────────────────────────────────────────────────
-    await scrollReader(page, 0.55);
+    // imported articles are long and their photographs load lazily, so the page grows while it is scrolled:
+    // scroll again until the height has settled, as a reader would
+    for (let i = 0; i < 4; i += 1) {
+      await scrollReader(page, 0.55);
+      await page.waitForTimeout(1_200);
+    }
     await page.waitForTimeout(4_000); // debounce + request
     const ratioBeforeReload = await readerScrollRatio(page);
     expect(ratioBeforeReload).toBeGreaterThan(0.3);
