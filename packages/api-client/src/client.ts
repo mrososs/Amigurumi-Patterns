@@ -8,7 +8,7 @@ import {
   type RouteDef,
 } from '@amigurumi/contracts';
 import { ApiClientError, errorFromResponse, isApiClientError } from './errors.ts';
-import { createMemoryTokenStore, type TokenStore } from './tokens.ts';
+import { createMemoryTokenStore, hasAccessToken, type TokenStore } from './tokens.ts';
 import type {
   ApiRequest,
   ApiResponse,
@@ -36,6 +36,11 @@ export interface ApiClientOptions {
   validateResponses?: boolean;
   /** Called when the refresh token is rejected for good: the app should route to sign-in. */
   onSessionLost?: () => void;
+  /**
+   * Called when a sign-in or sign-up succeeded, BEFORE the new tokens are stored. `previousUserId` is the account the
+   * store held until now (when it knows): if it differs, the app clears everything that belongs to that account here.
+   */
+  onSignIn?: (event: { userId: string; previousUserId: string | null }) => void;
 }
 
 /** Input for operations whose request or response body is raw bytes (avatar upload, media content). */
@@ -92,6 +97,12 @@ export function createApiClient(options: ApiClientOptions): ApiClient {
   const tokens = options.tokens ?? createMemoryTokenStore();
   let refreshing: Promise<AuthTokens | 'unchanged'> | null = null;
 
+  /** The access token to send, or null when there is none yet (a pair restored from storage has not been refreshed). */
+  function currentAccessToken(): string | null {
+    const held = tokens.get();
+    return held && hasAccessToken(held) ? held.accessToken : null;
+  }
+
   async function send(id: OperationId, route: RouteDef, input: SendInput): Promise<ApiResponse> {
     const params = (route.params ? route.params.parse(input.params ?? {}) : {}) as Record<
       string,
@@ -130,56 +141,76 @@ export function createApiClient(options: ApiClientOptions): ApiClient {
       ...(route.raw?.response ? { expect: 'blob' as const } : {}),
       accessToken:
         route.auth.kind === 'user' || (OPTIONAL_AUTH.has(id) && input.anonymous !== true)
-          ? (tokens.get()?.accessToken ?? null)
+          ? currentAccessToken()
           : null,
       kind: route.auth.kind,
     };
     return options.transport(request);
   }
 
+  async function rotate(): Promise<AuthTokens | 'unchanged'> {
+    const current = tokens.get();
+    if (!current) return 'unchanged';
+    try {
+      const route = getRoute('refresh');
+      const res = await send('refresh', route, { body: { refreshToken: current.refreshToken } });
+      if (res.status === 409) return 'unchanged';
+      if (res.status !== 200) throw errorFromResponse(res.status, res.body, res.retryAfterSeconds);
+      const parsed = (route as unknown as RouteDef).responses[200] as z.ZodType<AuthTokens>;
+      const next = parsed.parse(res.body);
+      tokens.set(next);
+      // The server rotated the refresh token: the old one is now a theft alarm. Make the new one durable BEFORE it is
+      // used, before waiting requests continue and before anything can kill the app with only the old one stored.
+      await tokens.flush?.();
+      return next;
+    } catch (error) {
+      if (isApiClientError(error) && (error.status === 401 || error.status === 403)) {
+        // Only forget the pair that was rejected: another sign-in may have replaced it while the request was away.
+        if (tokens.get()?.refreshToken === current.refreshToken) {
+          tokens.set(null);
+          await tokens.flush?.();
+          options.onSessionLost?.();
+        }
+        return 'unchanged';
+      }
+      throw error;
+    }
+  }
+
   /**
    * One refresh at a time: parallel 401s share a single rotation (avoids a false reuse alarm).
    *
-   * - 200: new pair stored.
+   * - 200: new pair stored and made durable (`tokens.flush`) before this resolves.
    * - 401 / 403: the refresh token is dead → sign out and notify.
    * - 409: another refresh won the race; the session is NOT revoked → keep the current tokens, no sign-out.
    * - network error / 5xx / 429: transient → keep the tokens, surface the error, never sign the reader out.
    */
   function refresh(): Promise<AuthTokens | 'unchanged'> {
-    refreshing ??= (async () => {
-      const current = tokens.get();
-      if (!current) return 'unchanged' as const;
-      try {
-        const route = getRoute('refresh');
-        const res = await send('refresh', route, { body: { refreshToken: current.refreshToken } });
-        if (res.status === 409) return 'unchanged' as const;
-        if (res.status !== 200)
-          throw errorFromResponse(res.status, res.body, res.retryAfterSeconds);
-        const parsed = (route as unknown as RouteDef).responses[200] as z.ZodType<AuthTokens>;
-        const next = parsed.parse(res.body);
-        tokens.set(next);
-        return next;
-      } catch (error) {
-        if (isApiClientError(error) && (error.status === 401 || error.status === 403)) {
-          tokens.set(null);
-          options.onSessionLost?.();
-          return 'unchanged' as const;
-        }
-        throw error;
-      } finally {
-        refreshing = null;
-      }
-    })();
-    return refreshing;
+    if (refreshing) return refreshing;
+    const run: Promise<AuthTokens | 'unchanged'> = rotate().finally(() => {
+      if (refreshing === run) refreshing = null;
+    });
+    refreshing = run;
+    return run;
   }
 
-  /** Sends, and on an expired access token refreshes once and retries once. */
+  /**
+   * Sends, and on an expired access token refreshes once and retries once.
+   * A pair restored from storage has no access token yet: the first request refreshes before it is sent.
+   */
   async function execute(id: OperationId, route: RouteDef, input: SendInput): Promise<ApiResponse> {
+    if (route.auth.kind === 'user' && tokens.get() && !hasAccessToken(tokens.get())) {
+      await refresh();
+    }
+    const used = currentAccessToken();
+    const owner = tokens.userId?.() ?? null;
     let res = await send(id, route, input);
     if (res.status === 401 && route.auth.kind === 'user' && tokens.get()) {
-      const before = tokens.get()?.accessToken;
-      const renewed = await refresh();
-      if (renewed !== 'unchanged' || tokens.get()?.accessToken !== before) {
+      // Another request may already have refreshed while this one was in flight: then just retry with the new token.
+      const renewed = currentAccessToken() !== used ? 'elsewhere' : await refresh();
+      // Never replay a request under a different account that signed in meanwhile.
+      const sameAccount = (tokens.userId?.() ?? null) === owner;
+      if (sameAccount && (renewed !== 'unchanged' || currentAccessToken() !== used)) {
         res = await send(id, route, input);
       }
     }
@@ -221,11 +252,24 @@ export function createApiClient(options: ApiClientOptions): ApiClient {
 
     // Sign-in style responses carry the token pair; keep it for subsequent calls.
     if (AUTH_ISSUING.has(id)) {
-      const issued = (res.body as { tokens?: AuthTokens } | null)?.tokens;
-      if (issued) tokens.set(issued);
+      const body = res.body as { user?: { id?: unknown }; tokens?: AuthTokens } | null;
+      const issued = body?.tokens;
+      if (issued) {
+        const userId = typeof body.user?.id === 'string' ? body.user.id : undefined;
+        if (userId) options.onSignIn?.({ userId, previousUserId: tokens.userId?.() ?? null });
+        tokens.set(issued, userId);
+        // Durable before the caller continues (a sign-in that is lost on a quick close would look like a crash).
+        await tokens.flush?.();
+      }
     }
-    if (id === 'refresh') tokens.set(res.body as AuthTokens);
-    if (id === 'logout' || id === 'deleteMe') tokens.set(null);
+    if (id === 'refresh') {
+      tokens.set(res.body as AuthTokens);
+      await tokens.flush?.();
+    }
+    if (id === 'logout' || id === 'deleteMe') {
+      tokens.set(null);
+      await tokens.flush?.();
+    }
 
     return validate(route, id, res) as CallOutput<Id>;
   }

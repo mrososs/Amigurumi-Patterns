@@ -18,7 +18,7 @@ Because the application ids differ, the demo installs **next to** (never over) a
 powershell -ExecutionPolicy Bypass -File apps\mobile\scripts\build-demo-apk.ps1
 ```
 
-It runs, in order: web build in staging mode, `cap sync android`, `scripts/android-prepare.mjs` (copies the two native plugins, registers them in `MainActivity`, adds the text-to-speech `<queries>` entry to the manifest), `scripts/android-brand.mjs` (name, icons, splash, demo id suffix, signing hook, no backups), `gradlew assembleRelease`, then copies the APK to `client-demo\Amigurumi-Client-Demo.apk` and prints its size and SHA-256.
+It runs, in order: web build in staging mode, `cap sync android`, `scripts/android-prepare.mjs` (copies the three native plugins, registers them in `MainActivity`, adds the text-to-speech `<queries>` entry to the manifest), `scripts/android-brand.mjs` (name, icons, splash, demo id suffix, signing hook, no backups), `gradlew assembleRelease`, then copies the APK to `client-demo\Amigurumi-Client-Demo.apk` and prints its size and SHA-256.
 
 ## Prerequisites (all outside the repository)
 
@@ -39,7 +39,7 @@ On Windows, when the user name makes the temp folder an 8.3 short path (for exam
 ## What is in the APK
 
 - the staging web bundle with **only** `brand/` and `onboarding/` images (`MOBILE_RELEASE_BUILD=1` stops the build from copying the private photo folder), no source maps
-- plugins `ContentProtection` (FLAG_SECURE) and `NativeTts` (Android TextToSpeech)
+- plugins `ContentProtection` (FLAG_SECURE), `NativeTts` (Android TextToSpeech) and `SecureSession` (refresh token in Keystore-backed storage, so the reader stays signed in after the app is closed; not verified on a device, see `NATIVE-SECURE-SESSION.md`)
 - permission `INTERNET` only; backups disabled; cleartext traffic not allowed (target SDK 37)
 - no content: patterns, photographs and categories are fetched from the staging API when the app runs
 

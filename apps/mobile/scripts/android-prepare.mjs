@@ -6,11 +6,13 @@
 //   4. npx cap sync android, then build the APK with Gradle
 //
 // What it does (all idempotent):
-//   - copies every plugin in native/android/ (ContentProtectionPlugin, TextToSpeechPlugin) into android/app/src/main/java/<appId as path>/ (the
-//     `package` line is rewritten to the appId from capacitor.config.ts);
+//   - copies every plugin in native/android/ (ContentProtectionPlugin, TextToSpeechPlugin, SecureSessionPlugin) into
+//     android/app/src/main/java/<appId as path>/ (the `package` line is rewritten to the appId from capacitor.config.ts);
 //   - patches MainActivity (Java or Kotlin) so it calls registerPlugin(<each plugin>.class) BEFORE
 //     super.onCreate(...), the Capacitor pattern for app-local plugins; creates MainActivity.java if it is missing.
 //   - adds the <queries> entry for text-to-speech engines (Android 11+) to AndroidManifest.xml.
+//   - warns when the manifest declares backup / data-extraction rules: they must exclude the secure session file
+//     (SecureSessionPlugin stores the encrypted refresh token in SharedPreferences `amigurumi_secure_session`).
 // It never touches anything else in the Android project and never runs Gradle.
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
@@ -18,8 +20,10 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 
 export const PLUGIN_CLASS = 'ContentProtectionPlugin';
 /** Every app-local plugin in native/android/ (each is copied and registered; a class whose source is missing is skipped). */
-export const PLUGIN_CLASSES = [PLUGIN_CLASS, 'TextToSpeechPlugin'];
+export const PLUGIN_CLASSES = [PLUGIN_CLASS, 'TextToSpeechPlugin', 'SecureSessionPlugin'];
 export const DEFAULT_APP_ID = 'sa.amigurumi.patterns';
+/** The SharedPreferences file (without `.xml`) that holds the encrypted session. Backup rules must exclude it. */
+export const SECURE_SESSION_PREFS = 'amigurumi_secure_session';
 
 /** `appId: 'sa.amigurumi.patterns'` from capacitor.config.ts. */
 export function readAppId(configSource) {
@@ -139,6 +143,21 @@ export function patchManifest(source) {
   return `${source.slice(0, application.index)}${application[1]}${TTS_QUERY}${source.slice(application.index + application[1].length)}`;
 }
 
+/**
+ * The manifest of a Capacitor app sets `android:allowBackup="false"` (the demo build script enforces it), so nothing is
+ * backed up. If someone adds backup or data-extraction rules, the encrypted session file must be excluded from both; the
+ * Keystore key never leaves the device, so a restored copy could not be read anyway, but it must not travel.
+ */
+export function backupRuleWarnings(manifestSource) {
+  const warnings = [];
+  if (/android:(dataExtractionRules|fullBackupContent)\s*=/.test(manifestSource)) {
+    warnings.push(
+      `AndroidManifest.xml declares backup or data-extraction rules: make sure they exclude the shared preference "${SECURE_SESSION_PREFS}" (domain="sharedpref").`,
+    );
+  }
+  return warnings;
+}
+
 function writeIfChanged(file, content) {
   if (existsSync(file) && readFileSync(file, 'utf8') === content) return false;
   mkdirSync(dirname(file), { recursive: true });
@@ -188,18 +207,19 @@ export function prepare(mobileDir, log = () => undefined) {
     changed.push(javaMain);
   }
 
-  if (classes.includes('TextToSpeechPlugin')) {
-    const manifest = join(androidDir, 'app', 'src', 'main', 'AndroidManifest.xml');
-    if (existsSync(manifest)) {
-      if (writeIfChanged(manifest, patchManifest(readFileSync(manifest, 'utf8')))) {
-        changed.push(manifest);
-      }
-    }
+  const warnings = [];
+  const manifest = join(androidDir, 'app', 'src', 'main', 'AndroidManifest.xml');
+  if (existsSync(manifest)) {
+    const original = readFileSync(manifest, 'utf8');
+    const patched = classes.includes('TextToSpeechPlugin') ? patchManifest(original) : original;
+    if (writeIfChanged(manifest, patched)) changed.push(manifest);
+    if (classes.includes('SecureSessionPlugin')) warnings.push(...backupRuleWarnings(patched));
   }
 
   for (const file of changed) log(`updated ${file}`);
   if (changed.length === 0) log('already prepared, nothing to change');
-  return { appId, changed };
+  for (const warning of warnings) log(`WARNING: ${warning}`);
+  return { appId, changed, warnings };
 }
 
 const isMain =

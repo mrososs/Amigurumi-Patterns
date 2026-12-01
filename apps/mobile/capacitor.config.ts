@@ -1,6 +1,6 @@
 /**
  * Capacitor configuration. The native Android project is NOT generated yet; that happens in a dedicated task
- * (`cap add android`) together with the real plugins (secure storage, TTS, FLAG_SECURE, push, AdMob).
+ * (`cap add android`) together with the real plugins (secure session, TTS, FLAG_SECURE; push and AdMob are later).
  * Nothing in this app relies on native behaviour until it has been tested on a device.
  */
 const config = {

@@ -1,5 +1,5 @@
 import { createRouter, createWebHistory } from '@ionic/vue-router';
-import type { RouteLocationNormalized, RouteRecordRaw } from 'vue-router';
+import type { RouteLocationNormalized, RouteRecordRaw, Router } from 'vue-router';
 import { useSessionStore } from '../stores/session.ts';
 import { usePreferencesStore } from '../stores/preferences.ts';
 import { useNative } from '../native/index.ts';
@@ -124,12 +124,26 @@ export function navigationGuard(
   return true;
 }
 
-export function createAppRouter() {
+export interface AppRouterOptions {
+  /**
+   * Settles when the reader is known to be signed in or out (the start-up session restore). Every navigation guard waits
+   * for it, so a stored session is never mistaken for "signed out" and the sign-in screen never flashes.
+   */
+  whenSessionKnown?: Promise<void>;
+}
+
+/** The sign-in and onboarding guard. It first waits for the start-up session restore, then decides with the answer. */
+export function installNavigationGuard(router: Router, options: AppRouterOptions = {}): void {
+  router.beforeEach(async (to: RouteLocationNormalized) => {
+    await options.whenSessionKnown;
+    return navigationGuard(to, useSessionStore(), usePreferencesStore());
+  });
+}
+
+export function createAppRouter(options: AppRouterOptions = {}) {
   const router = createRouter({ history: createWebHistory(import.meta.env.BASE_URL), routes });
 
-  router.beforeEach((to: RouteLocationNormalized) =>
-    navigationGuard(to, useSessionStore(), usePreferencesStore()),
-  );
+  installNavigationGuard(router, options);
   // After the sign-in guard: a redirected navigation never acquires a scope.
   installRouteProtection(router, useNative().contentProtection);
 

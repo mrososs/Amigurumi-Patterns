@@ -19,7 +19,11 @@ public class MainActivity extends BridgeActivity {}
 
 describe('registering the text-to-speech plugin with the other plugins', () => {
   it('registers every plugin before super.onCreate', () => {
-    expect(PLUGIN_CLASSES).toEqual(['ContentProtectionPlugin', 'TextToSpeechPlugin']);
+    expect(PLUGIN_CLASSES).toEqual([
+      'ContentProtectionPlugin',
+      'TextToSpeechPlugin',
+      'SecureSessionPlugin',
+    ]);
     const patched = patchMainActivity(EMPTY, 'java');
     const tts = patched.indexOf('registerPlugin(TextToSpeechPlugin.class);');
     const protection = patched.indexOf('registerPlugin(ContentProtectionPlugin.class);');

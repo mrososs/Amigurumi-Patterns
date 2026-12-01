@@ -9,6 +9,8 @@ import {
   createMemoryTokenStore,
   provideApiClient,
   type ApiClient,
+  type ApiClientOptions,
+  type TokenStore,
   type Transport,
 } from '@amigurumi/api-client';
 import type { User } from '@amigurumi/contracts';
@@ -76,6 +78,10 @@ export interface MountOptions {
   /** Where the router starts, e.g. `/auth/login?redirect=%2Ftabs%2Flibrary`. */
   initialRoute?: string;
   props?: Record<string, unknown>;
+  /** A persistent store (default: memory) and the client callbacks, for session-persistence tests. */
+  tokens?: TokenStore;
+  onSessionLost?: ApiClientOptions['onSessionLost'];
+  onSignIn?: ApiClientOptions['onSignIn'];
   /** Start with a signed-in reader (before the component is created), optionally overriding user fields. */
   signedIn?: true | Partial<User>;
 }
@@ -94,7 +100,12 @@ export async function mountWithApp(
     calls.push({ operationId: request.operationId, body: request.body, params: request.params });
     return options.transport(request);
   };
-  const client = createApiClient({ transport: recording, tokens: createMemoryTokenStore() });
+  const client = createApiClient({
+    transport: recording,
+    tokens: options.tokens ?? createMemoryTokenStore(),
+    ...(options.onSessionLost ? { onSessionLost: options.onSessionLost } : {}),
+    ...(options.onSignIn ? { onSignIn: options.onSignIn } : {}),
+  });
   const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false, gcTime: 0 }, mutations: { retry: false } },
   });

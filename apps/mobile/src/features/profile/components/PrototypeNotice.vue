@@ -3,6 +3,7 @@ import { computed } from 'vue';
 import { AgBadge } from '@amigurumi/ui';
 import type { ApiMode } from '@amigurumi/contracts';
 import { env } from '../../../app/env.ts';
+import { useNative } from '../../../native/index.ts';
 import { useLocale } from '../../../shared/components/useLocale.ts';
 
 /**
@@ -15,11 +16,16 @@ const { t } = useLocale();
 
 const live = computed(() => (props.mode ?? env.apiMode) !== 'mock');
 const MOCK_KEYS = ['data', 'account', 'voice', 'ads', 'push', 'analytics'] as const;
-const LIVE_KEYS = ['voice', 'ads', 'push', 'secureStorage'] as const;
+/** The last live item depends on what this device really offers: Keystore-backed storage, or memory only. */
+const liveKeys = (persistent: boolean) =>
+  ['voice', 'ads', 'push', persistent ? 'secureStorage' : 'secureStorageMemory'] as const;
 const base = computed(() =>
   live.value ? 'profile.settings.prototype.live' : 'profile.settings.prototype',
 );
-const keys = computed<readonly string[]>(() => (live.value ? LIVE_KEYS : MOCK_KEYS));
+// `persistent` is only true after the Android Keystore passed its probe at start-up; it is never assumed.
+const keys = computed<readonly string[]>(() =>
+  live.value ? liveKeys(useNative().secureSession.persistent) : MOCK_KEYS,
+);
 </script>
 
 <template>

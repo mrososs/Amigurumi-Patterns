@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { mount } from '@vue/test-utils';
 import type { ApiMode } from '@amigurumi/contracts';
 import { createAppI18n, type LocaleCode } from '@amigurumi/localization';
+import { setNativeServices } from '../../../native/index.ts';
+import { createFakeSecureSession } from '../../../native/secureSessionFakes.ts';
 import PrototypeNotice from './PrototypeNotice.vue';
 
 function notice(mode: ApiMode, locale: LocaleCode = 'en') {
@@ -35,6 +37,24 @@ describe('PrototypeNotice follows the API mode', () => {
       expect(items[3]).toMatch(/secure storage/i);
     },
   );
+
+  it('live mode says tokens are in memory when there is no secure storage, and never claims more than it has', () => {
+    const items = notice('staging').findAll('li');
+    expect(items[3]?.text()).toMatch(/No secure storage is available/);
+    expect(items[3]?.text()).not.toMatch(/uses this phone/);
+  });
+
+  it('live mode describes the Keystore-backed session only when the device proved it, and says it is unverified', () => {
+    setNativeServices({ secureSession: createFakeSecureSession({}, { persistent: true }) });
+    try {
+      const text = notice('staging').findAll('li')[3]?.text() ?? '';
+      expect(text).toMatch(/secure storage/i);
+      expect(text).toMatch(/not been verified on a phone/);
+      expect(text).not.toMatch(/memory/i);
+    } finally {
+      setNativeServices(null);
+    }
+  });
 
   it('is available in Arabic for both modes', () => {
     expect(notice('mock', 'ar').text()).toContain('واجهة تجريبية');

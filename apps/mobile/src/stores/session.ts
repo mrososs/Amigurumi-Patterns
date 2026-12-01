@@ -3,8 +3,9 @@ import { defineStore } from 'pinia';
 import type { User } from '@amigurumi/contracts';
 
 /**
- * Who is signed in. Holds the user profile only: tokens live in the API client's token store (memory) and, later,
- * in native secure storage. Nothing here is persisted.
+ * Who is signed in. Holds the user profile only, never a token: the access token lives in the API client's token store
+ * (memory) and the refresh token in native secure storage (Android Keystore) through that store. Nothing here is
+ * persisted: after a restart the profile is fetched again (`app/sessionRestore.ts`).
  */
 export const useSessionStore = defineStore('session', () => {
   const user = ref<User | null>(null);

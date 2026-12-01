@@ -102,7 +102,7 @@ Logic (no UI): `lib/model.ts` (types, progress, due state, query), `lib/validati
 - **Drafts.** Unsaved editor content is kept per reader in memory (key includes the user id), offered when the editor opens again
   ("Restore draft" / "Start fresh"), cleared after a save, and asking before leaving a changed editor. Drafts survive leaving the screen,
   not an app restart: note text is private and the app never writes it to browser storage. Persisting a draft across restarts would need the
-  native secure-storage plugin (a native task, not done).
+  encrypted native store for note content (not built: the secure session plugin keeps the sign-in refresh token only, never note text).
 - **User scoping.** `useNotebookStore` watches the session user id (synchronously). On sign-out, session loss, account deletion and a
   different account signing in it drops every note, queued write, draft and the cached `listNotebookNotes`, `getNotebookSummary` and
   `getNotebookNote` answers, and ignores answers still in flight. Unit-tested for the account switch.

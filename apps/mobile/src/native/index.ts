@@ -2,7 +2,7 @@ import { createWebAds, type AdService } from './ads.ts';
 import { createContentProtection, type ContentProtection } from './contentProtection.ts';
 import { createWebLifecycle, type AppLifecycle } from './lifecycle.ts';
 import { createWebPush, type PushService } from './push.ts';
-import { createMemorySecureSession, type SecureSession } from './secureSession.ts';
+import { createSecureSession, type SecureSession } from './secureSession.ts';
 import { createTts, type TextToSpeech } from './tts.ts';
 
 export * from './ads.ts';
@@ -35,7 +35,8 @@ export function createNativeServices(): NativeServices {
     push: createWebPush(),
     ads: createWebAds(),
     lifecycle,
-    secureSession: createMemorySecureSession(),
+    // Android Keystore inside the app (when the plugin is there and its probe passes), memory with `persistent: false` elsewhere.
+    secureSession: createSecureSession(),
     createTts: () => createTts({ lifecycle }),
   };
 }

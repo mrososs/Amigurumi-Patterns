@@ -101,14 +101,16 @@ export const en = {
       analytics: 'Analytics are sample data and never include notes or searches.',
       live: {
         badge: 'Live API',
-        title: 'Live data, device features still simulated',
+        title: 'Live data, some device features simulated or unverified',
         intro:
-          'Patterns, accounts, notes and notifications come live from the API. These device features are still simulated because they need the native Android app:',
+          'Patterns, accounts, notes and notifications come live from the API. These device features are simulated, or new and not verified on a phone yet:',
         voice: 'The voice reader is simulated and does not read aloud yet.',
         ads: 'Advertisement slots are placeholders. No real ads (AdMob) are served.',
         push: 'Push notifications are not delivered to the device. The inbox shows what the API holds.',
         secureStorage:
-          'Sign-in tokens are kept in memory only (no secure storage yet), so you sign in again after the app restarts.',
+          'Staying signed in after you close the app uses this phone’s secure storage. It is new and has not been verified on a phone yet; if you are asked to sign in again, that is why.',
+        secureStorageMemory:
+          'No secure storage is available here, so you sign in again after the app is closed or reloaded.',
       },
     },
   },
@@ -230,14 +232,16 @@ export const ar: Mirror<typeof en> = {
       analytics: 'التحليلات بيانات تجريبية ولا تشمل الملاحظات أو عمليات البحث أبداً.',
       live: {
         badge: 'واجهة حيّة',
-        title: 'بيانات حيّة، وميزات الجهاز ما زالت محاكاة',
+        title: 'بيانات حيّة، وبعض ميزات الجهاز محاكاة أو لم تُجرَّب بعد',
         intro:
-          'الباترونات والحسابات والملاحظات والإشعارات تأتي مباشرة من الخادم. ميزات الجهاز التالية ما زالت محاكاة لأنها تحتاج تطبيق أندرويد الأصلي:',
+          'الباترونات والحسابات والملاحظات والإشعارات تأتي مباشرة من الخادم. ميزات الجهاز التالية إما محاكاة أو جديدة ولم تُجرَّب بعد على هاتف حقيقي:',
         voice: 'القارئ الصوتي محاكاة ولا يقرأ بصوت عالٍ بعد.',
         ads: 'مواضع الإعلانات مجرد أماكن محجوزة. لا تُعرض إعلانات حقيقية (AdMob).',
         push: 'لا تصل الإشعارات الفورية إلى الجهاز. يعرض صندوق الإشعارات ما يحتفظ به الخادم.',
         secureStorage:
-          'تبقى رموز الدخول في الذاكرة فقط (لا تخزين آمن بعد)، فتسجلين الدخول مجدداً عند إعادة تشغيل التطبيق.',
+          'البقاء في حسابك بعد إغلاق التطبيق يعتمد على تخزين آمن في هذا الهاتف. الميزة جديدة ولم تُجرَّب بعد على هاتف حقيقي، فإن طُلب منك تسجيل الدخول مجدداً فهذا هو السبب.',
+        secureStorageMemory:
+          'لا يتوفر تخزين آمن هنا، فتسجلين الدخول مجدداً بعد إغلاق التطبيق أو إعادة تحميله.',
       },
     },
   },

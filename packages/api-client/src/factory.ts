@@ -1,5 +1,5 @@
 import type { ClientEnv } from '@amigurumi/contracts';
-import { createApiClient, type ApiClient } from './client.ts';
+import { createApiClient, type ApiClient, type ApiClientOptions } from './client.ts';
 import { createHttpTransport } from './http.ts';
 import type { TokenStore } from './tokens.ts';
 
@@ -7,6 +7,7 @@ export interface CreateFromEnvOptions {
   clientKind: 'mobile' | 'admin';
   tokens?: TokenStore;
   onSessionLost?: () => void;
+  onSignIn?: ApiClientOptions['onSignIn'];
   /** Validate response bodies against the contract (development and tests). */
   validateResponses?: boolean;
   /** Mock latency in ms. */
@@ -25,6 +26,7 @@ export async function createApiClientFromEnv(
   const common = {
     ...(options.tokens ? { tokens: options.tokens } : {}),
     ...(options.onSessionLost ? { onSessionLost: options.onSessionLost } : {}),
+    ...(options.onSignIn ? { onSignIn: options.onSignIn } : {}),
     validateResponses: options.validateResponses ?? false,
   };
 

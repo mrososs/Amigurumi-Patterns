@@ -17,7 +17,9 @@ export async function handleSessionLost(
 ): Promise<void> {
   session.setUser(null);
   clearCache();
-  const redirect = safeRedirect(router.currentRoute.value.fullPath);
+  // At start-up the router has not entered any screen yet (`/`): there is nowhere to come back to.
+  const here = safeRedirect(router.currentRoute.value.fullPath);
+  const redirect = here === '/' ? null : here;
   await router.replace({
     path: '/auth/login',
     query: { reason: SESSION_EXPIRED_REASON, ...(redirect ? { redirect } : {}) },
