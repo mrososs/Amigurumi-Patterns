@@ -21,6 +21,7 @@ import { createTokenStore, installApi } from './app/api.ts';
 import { createAppRouter } from './app/router.ts';
 import { createSessionLifecycle } from './app/sessionLifecycle.ts';
 import { createSessionRestore, provideSessionRestore } from './app/sessionRestore.ts';
+import { startAndroidBack } from './app/startAndroidBack.ts';
 import { useNative } from './native/index.ts';
 import { usePreferencesStore } from './stores/preferences.ts';
 import { useRestoreStore } from './stores/sessionRestore.ts';
@@ -75,9 +76,12 @@ async function bootstrap() {
   await restore.start();
 
   // `md` mode everywhere: one consistent Material look, independent of the device.
-  app.use(IonicVue, { mode: 'md', rippleEffect: true });
+  // Ionic's own hardware-back handling is off: `app/androidBack.ts` is the one place that handles Android Back (it also closes
+  // Ionic overlays), so a press is never handled twice.
+  app.use(IonicVue, { mode: 'md', rippleEffect: true, hardwareBackButton: false });
   app.use(i18n);
   app.use(router);
+  void startAndroidBack({ app, router, exitHint: () => i18n.global.t('app.pressBackAgain') });
 
   // Without a stored session the first screen is ready within a moment; with one it may wait on the network, so mount now.
   if (restoreState.phase === 'ready') await router.isReady();

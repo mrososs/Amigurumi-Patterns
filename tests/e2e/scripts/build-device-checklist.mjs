@@ -33,6 +33,8 @@ function tableRows(file, heading) {
 const protection = tableRows('NATIVE-CONTENT-PROTECTION.md', '## Verification checklist');
 const voice = tableRows('NATIVE-TEXT-TO-SPEECH.md', '## Verification checklist');
 const session = tableRows('NATIVE-SECURE-SESSION.md', '## Verification');
+const safeAreas = tableRows('ANDROID-SAFE-AREAS.md', '## Device verification checklist');
+const backButton = tableRows('ANDROID-BACK-BUTTON.md', '## Device verification checklist');
 
 const section = (title, rows, textColumn) => {
   const out = [
@@ -41,7 +43,10 @@ const section = (title, rows, textColumn) => {
     '| # | Check | Result (PASS / FAIL / notes) |',
     '| --- | --- | --- |',
   ];
-  for (const row of rows) out.push(`| ${row[0]} | ${row[textColumn]} | |`);
+  for (const row of rows) {
+    const expected = row.length >= 4 ? ` → ${row[2]}` : '';
+    out.push(`| ${row[0]} | ${row[textColumn]}${expected} | |`);
+  }
   return out.join('\n');
 };
 
@@ -54,7 +59,7 @@ or a short note, and send the filled copy back.
 Record once: phone model, Android version, installed text-to-speech engine and voices (Arabic, English), screen-lock type,
 date, tester.
 
-## 0. Start here: the 15-minute smoke test
+## 0. Start here: the 20-minute smoke test
 
 | # | Check | Result |
 | --- | --- | --- |
@@ -71,6 +76,8 @@ date, tester.
 | S11 | Save a pattern to favourites; it is in Library after a restart | |
 | S12 | Sign out, sign in as another account (or create one): none of the first account's notes or favourites appear | |
 | S13 | Publish a change from the dashboard and see it in the app after pulling down to refresh, without reinstalling | |
+| S14 | **Nothing touches the status bar** (clock, battery) on Home, Explore and a pattern; the bottom tab bar is compact (about the height of a normal app bar) and the last item of each list can be scrolled above it | |
+| S15 | **Android Back button**: from a pattern it returns to the previous screen; from Explore, Library, Notes or Profile it goes to Home; on Home the first press shows "Press back again to exit" and a second press within 2 seconds exits | |
 
 ${section('A. Screenshot and screen-recording protection (12 steps)', protection, 1)}
 
@@ -78,14 +85,18 @@ ${section('B. Voice reader: Android text-to-speech (26 steps)', voice, 1)}
 
 ${section('C. Secure session: staying signed in (21 steps)', session, 1)}
 
+${section('D. Status bar, safe areas and bottom navigation (15 checks)', safeAreas, 1)}
+
+${section('E. Android Back button (37 checks)', backButton, 1)}
+
 ## What to send back
 
 The filled checklist, the device and Android version, and for every FAIL: what you did, what you expected, what happened, and a
-screen recording or photo of the phone (not of a protected pattern). A FAIL on rows S4, S5, S9 or A1 to A10 is the first
+screen recording or photo of the phone (not of a protected pattern). A FAIL on rows S4, S5, S9, S14, S15 or A1 to A10 is the first
 priority.
 `;
 
 writeFileSync(join(root, 'client-demo/ANDROID-DEVICE-CHECKLIST.md'), md);
 console.log(
-  `wrote client-demo/ANDROID-DEVICE-CHECKLIST.md: ${String(protection.length)} + ${String(voice.length)} + ${String(session.length)} device checks plus 13 smoke rows`,
+  `wrote client-demo/ANDROID-DEVICE-CHECKLIST.md: ${String(protection.length)} + ${String(voice.length)} + ${String(session.length)} device checks plus 15 smoke rows`,
 );

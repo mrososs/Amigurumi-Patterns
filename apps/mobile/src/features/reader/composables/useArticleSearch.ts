@@ -29,12 +29,16 @@ export function useArticleSearch(
   );
   const hits = computed(() => (article.value ? hitsFor(article.value, result.value.matches) : []));
 
+  /** True while the temporary marks are on screen (the Android Back button clears them before it navigates). */
+  const marksActive = ref(false);
+
   /** Remove the temporary marks. */
   function clearMarks(): void {
     if (timer !== null) clearTimeout(timer);
     timer = null;
     stopMarks?.();
     stopMarks = null;
+    marksActive.value = false;
   }
 
   /** Jump to result `index` and mark all matches for a moment. Returns false when it cannot be found any more. */
@@ -44,6 +48,7 @@ export function useArticleSearch(
     if (!match || !box) return false;
     clearMarks();
     stopMarks = showSearchMatches(box, result.value.matches);
+    marksActive.value = true;
     timer = setTimeout(clearMarks, highlightMs);
     const found = scroll.jumpToBlock(match.blockId, true);
     const el = findBlockElement(box, match.blockId);
@@ -58,5 +63,5 @@ export function useArticleSearch(
 
   onBeforeUnmount(clearMarks);
 
-  return { query, result, hits, setQuery, choose, clearMarks };
+  return { query, result, hits, marksActive, setQuery, choose, clearMarks };
 }

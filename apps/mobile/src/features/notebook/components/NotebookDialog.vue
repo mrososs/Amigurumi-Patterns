@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { nextTick, ref, useId, watch } from 'vue';
+import { useBackClosable } from '../../../shared/components/useBackClosable.ts';
 
 /**
  * A small confirmation dialog (delete, leave without saving, changed elsewhere, restore draft). Plain markup so it
@@ -28,6 +29,8 @@ watch(
 function dismiss(): void {
   if (props.dismissable) emit('close');
 }
+// Android Back closes the dialog like Escape does. A dialog that must be answered ignores it, but Back still does not leave.
+useBackClosable(() => props.open, dismiss);
 </script>
 
 <template>

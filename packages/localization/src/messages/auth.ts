@@ -63,8 +63,9 @@ export const en = {
     signIn: 'Sign in',
   },
   banner: {
-    title: 'Confirm your email address',
-    body: 'Open the link in the verification email for {email}. You can keep using the app meanwhile.',
+    title: 'Confirm your email',
+    // The address follows this text in its own left-to-right element (VerifyEmailBanner), so it is not a parameter.
+    body: 'We sent a link to',
     resend: 'Resend email',
     resending: 'Sending…',
     cooldown: 'You can ask again in {seconds} s',
@@ -169,7 +170,7 @@ export const ar: Mirror<typeof en> = {
   },
   banner: {
     title: 'أكّدي بريدك الإلكتروني',
-    body: 'افتحي الرابط في رسالة التأكيد المرسلة إلى {email}. يمكنك متابعة استخدام التطبيق في الأثناء.',
+    body: 'أرسلنا رابطاً إلى',
     resend: 'إعادة إرسال الرسالة',
     resending: 'جارٍ الإرسال…',
     cooldown: 'يمكنك الطلب مجدداً بعد {seconds} ث',

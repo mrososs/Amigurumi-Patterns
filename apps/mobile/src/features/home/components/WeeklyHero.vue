@@ -15,7 +15,7 @@ const cover = computed(() => coverProps(props.pattern.cover, locale.value, props
 <template>
   <router-link :to="`/pattern/${pattern.id}`" class="mb-hero" data-testid="weekly-hero">
     <span class="mb-hero__texture" aria-hidden="true">
-      <AssetImage :asset="assets.photos.texture" ratio="auto" decorative />
+      <AssetImage :asset="assets.photos.texture" ratio="auto" decorative texture />
     </span>
     <span class="mb-hero__text">
       <span class="mb-hero__eyebrow">{{ t('home.weekly.eyebrow') }}</span>

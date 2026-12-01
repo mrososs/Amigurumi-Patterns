@@ -25,6 +25,7 @@ import { usePageProtectionScope } from '../composables/usePageProtectionScope.ts
 import { useLocaleFormat } from '../composables/useLocaleFormat.ts';
 import { usePatternArticle } from '../composables/usePatternArticle.ts';
 import { useArticleClipboardGuard } from '../composables/useArticleClipboardGuard.ts';
+import { useReaderBack } from '../composables/useReaderBack.ts';
 import { useReaderFavorite } from '../composables/useReaderFavorite.ts';
 import { useReattach } from '../composables/useReattach.ts';
 import { useReaderScroll } from '../composables/useReaderScroll.ts';
@@ -171,6 +172,8 @@ const actions = useAnnotationActions({
     else toast.show(t(writeErrorKey(failure.error)), 'error');
   },
 });
+// Android Back closes the search marks and the selection toolbar before it leaves the page.
+useReaderBack(actions, search);
 async function attachHere(): Promise<void> {
   if (await actions.attachHere()) reattach.finish();
 }

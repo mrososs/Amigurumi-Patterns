@@ -24,15 +24,16 @@ const { t, n, locale } = useLocale();
 const route = useRoute();
 const router = useRouter();
 const goBack = useBack('/tabs/explore');
-const index = useCategoryIndex();
+const categoryId = computed(() => String(route.params.id ?? ''));
+const index = useCategoryIndex({ deriveCovers: () => [categoryId.value] });
 const { forSlot } = useAdPlacements();
 const { isSaved, toggle } = useSavedPatterns();
 
-const categoryId = computed(() => String(route.params.id ?? ''));
 const category = computed(() => index.categories.value.find((c) => c.id === categoryId.value));
 const name = computed(() => category.value?.name[locale.value] ?? '');
 const description = computed(() => category.value?.description?.[locale.value] ?? '');
-const cover = computed(() => coverProps(index.coverOf(categoryId.value), locale.value, name.value));
+const coverMedia = computed(() => index.coverOf(categoryId.value));
+const cover = computed(() => coverProps(coverMedia.value, locale.value, name.value));
 
 const filters = ref<PatternFilters>({ ...DEFAULT_FILTERS });
 const sheetOpen = ref(false);
@@ -66,6 +67,7 @@ function applyFilters(next: PatternFilters): void {
           ratio="auto"
           position="50% 38%"
           eager
+          @fail="coverMedia && index.reportBroken(coverMedia.id)"
         />
         <span class="mb-cat__scrim" aria-hidden="true" />
         <button
@@ -158,6 +160,11 @@ function applyFilters(next: PatternFilters): void {
 }
 .mb-cat__hero .ag-photo {
   block-size: 100%;
+}
+/* No cover picture: keep the yarn glyph in the upper half, clear of the title. */
+.mb-cat__hero .ag-photo__missing {
+  box-sizing: border-box;
+  padding-block-end: 96px;
 }
 .mb-cat__scrim {
   position: absolute;

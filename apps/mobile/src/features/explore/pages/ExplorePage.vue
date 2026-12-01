@@ -9,6 +9,7 @@ import OfflineBanner from '../../../shared/components/OfflineBanner.vue';
 import PullRefresher from '../../../shared/components/PullRefresher.vue';
 import SearchField from '../../../shared/components/SearchField.vue';
 import SectionHeader from '../../../shared/components/SectionHeader.vue';
+import { useBackClosable } from '../../../shared/components/useBackClosable.ts';
 import { useCategoryIndex } from '../../../shared/components/useCategoryIndex.ts';
 import { useLocale } from '../../../shared/components/useLocale.ts';
 import PopularSearches from '../components/PopularSearches.vue';
@@ -17,12 +18,20 @@ import { useSearchNavigation } from '../composables/useSearchNavigation.ts';
 import { useRecentSearchesStore } from '../stores/recentSearches.ts';
 
 const { t, locale } = useLocale();
-const index = useCategoryIndex();
+const index = useCategoryIndex({ deriveCovers: true });
 const tags = useApiQuery('listTags');
 const recent = useRecentSearchesStore();
 const search = useSearchNavigation();
 
 const word = ref('');
+// Android Back first empties a typed search, then leaves (to Home).
+useBackClosable(
+  () => word.value !== '',
+  () => {
+    word.value = '';
+  },
+  { page: true },
+);
 const popular = computed(() =>
   [...(tags.data.value?.items ?? [])]
     .sort((a, b) => b.patternCount - a.patternCount)
@@ -76,6 +85,7 @@ async function refresh(): Promise<void> {
             :key="category.id"
             :category="category"
             :cover="index.coverOf(category.id)"
+            @cover-failed="index.reportBroken"
           />
         </div>
       </section>

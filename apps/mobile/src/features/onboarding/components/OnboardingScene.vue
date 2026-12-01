@@ -19,7 +19,7 @@ const BAR_HEIGHTS = [8, 16, 11, 20, 9, 14];
 <template>
   <div class="mb-ob-scene" :class="`mb-ob-scene--${scene.tone}`" data-testid="onboarding-scene">
     <div class="mb-ob-scene__texture" aria-hidden="true">
-      <AssetImage :asset="assets.photos.texture" ratio="auto" decorative />
+      <AssetImage :asset="assets.photos.texture" ratio="auto" decorative texture />
     </div>
 
     <div
