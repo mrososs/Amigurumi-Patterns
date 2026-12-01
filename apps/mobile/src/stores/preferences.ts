@@ -16,6 +16,7 @@ import {
   type LocaleCode,
 } from '@amigurumi/localization';
 import { createWebStorage, type KeyValueStorage } from '../native/storage.ts';
+import { applySystemBarsTheme } from '../native/systemBars.ts';
 
 const KEY = 'preferences.v1';
 
@@ -104,6 +105,7 @@ export const usePreferencesStore = defineStore('preferences', () => {
       resolvedTheme,
       (value) => {
         doc.documentElement.dataset.theme = value;
+        applySystemBarsTheme(value); // status / navigation bar icon contrast follows the app theme (native only)
       },
       { immediate: true },
     );

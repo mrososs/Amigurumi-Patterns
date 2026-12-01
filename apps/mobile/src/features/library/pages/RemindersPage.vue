@@ -243,7 +243,7 @@ async function toggle(reminder: Reminder, enabled: boolean): Promise<void> {
 .ag-rem {
   max-inline-size: var(--ag-reader-column);
   margin-inline: auto;
-  padding: 0 var(--ag-page-margin) calc(var(--ag-space-10) + var(--ag-safe-bottom));
+  padding: 0 var(--ag-page-margin) var(--ag-space-10);
   font-family: var(--ag-font-ui);
 }
 .ag-rem__intro {

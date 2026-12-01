@@ -128,11 +128,11 @@ const publishedLine = computed(() =>
 .ag-end {
   max-inline-size: var(--ag-reader-column);
   margin-inline: auto;
-  padding: var(--ag-space-8) var(--ag-page-margin) calc(var(--ag-space-10) + var(--ag-safe-bottom));
+  padding: var(--ag-space-8) var(--ag-page-margin) var(--ag-space-10);
   font-family: var(--ag-font-ui);
 }
 .ag-end.has-player {
-  padding-block-end: calc(var(--ag-mini-player) + var(--ag-space-10) + var(--ag-safe-bottom));
+  padding-block-end: calc(var(--ag-mini-player) + var(--ag-space-10));
 }
 .ag-end__credits {
   padding: var(--ag-space-4);

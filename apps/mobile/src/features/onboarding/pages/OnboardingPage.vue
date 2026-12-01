@@ -142,7 +142,7 @@ const { step, scene, isLast, next, skip, toLogin, toRegister, switchLanguage } =
   display: flex;
   flex-direction: column;
   gap: 14px;
-  padding: 0 var(--ag-space-6) calc(var(--ag-space-6) + var(--ag-safe-bottom));
+  padding: 0 var(--ag-space-6) var(--ag-space-6);
   margin-block-start: var(--ag-space-4);
 }
 .mb-ob__dots {
