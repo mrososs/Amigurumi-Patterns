@@ -30,6 +30,7 @@ tags:
   - name: Admin advertising
   - name: Media
   - name: Admin settings
+  - name: Notebook
 paths:
   /config:
     get:
@@ -4553,6 +4554,478 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ApiError"
+  /me/notebook/notes:
+    get:
+      operationId: listNotebookNotes
+      tags:
+        - Notebook
+      summary: "The signed-in reader’s notebook notes: pinned first, then ordered by the chosen sort. Search and filters are applied on the server"
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: page
+          in: query
+          required: true
+          schema:
+            default: 1
+            type: integer
+            minimum: 1
+            maximum: 9007199254740991
+        - name: pageSize
+          in: query
+          required: true
+          schema:
+            default: 50
+            type: integer
+            minimum: 1
+            maximum: 100
+        - name: q
+          in: query
+          required: false
+          schema:
+            type: string
+            maxLength: 100
+        - name: category
+          in: query
+          required: false
+          schema:
+            type: string
+            enum:
+              - general
+              - orders
+              - deliveries
+              - shopping
+              - tools
+              - ideas
+        - name: type
+          in: query
+          required: false
+          schema:
+            type: string
+            enum:
+              - note
+              - checklist
+              - delivery
+              - shopping
+        - name: view
+          in: query
+          required: true
+          schema:
+            default: active
+            type: string
+            enum:
+              - active
+              - archived
+        - name: completed
+          in: query
+          required: false
+          schema:
+            type: string
+        - name: pinned
+          in: query
+          required: false
+          schema:
+            type: string
+        - name: sort
+          in: query
+          required: true
+          schema:
+            default: updated
+            type: string
+            enum:
+              - updated
+              - created
+              - due
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/NotebookNotePage"
+        "400":
+          description: Validation failed
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "401":
+          description: Not authenticated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "403":
+          description: Forbidden
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "429":
+          description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+    post:
+      operationId: createNotebookNote
+      tags:
+        - Notebook
+      summary: "Create a note. A client-generated id makes retries and offline creation idempotent: an existing id of the same reader answers 200 with the stored note"
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateNotebookNoteRequest"
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/NotebookNote"
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/NotebookNote"
+        "400":
+          description: Validation failed
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "401":
+          description: Not authenticated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "403":
+          description: Forbidden
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "429":
+          description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+  /me/notebook/summary:
+    get:
+      operationId: getNotebookSummary
+      tags:
+        - Notebook
+      summary: Counts for the notebook screen (active, archived, pinned, completed, per category)
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/NotebookSummary"
+        "400":
+          description: Validation failed
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "401":
+          description: Not authenticated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "403":
+          description: Forbidden
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "429":
+          description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+  /me/notebook/notes/{id}:
+    get:
+      operationId: getNotebookNote
+      tags:
+        - Notebook
+      summary: One note. Someone else’s note is a 404, never a 403
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/NotebookNote"
+        "400":
+          description: Validation failed
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "401":
+          description: Not authenticated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "403":
+          description: Forbidden
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "429":
+          description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+    patch:
+      operationId: updateNotebookNote
+      tags:
+        - Notebook
+      summary: Partial update with optimistic concurrency (expectedUpdatedAt). Pin, complete, check items, set due date and reminder all go through here
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateNotebookNoteRequest"
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/NotebookNote"
+        "400":
+          description: Validation failed
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "401":
+          description: Not authenticated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "403":
+          description: Forbidden
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "409":
+          description: Conflict
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "429":
+          description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+    delete:
+      operationId: deleteNotebookNote
+      tags:
+        - Notebook
+      summary: Permanently delete a note and its linked reminder
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Ok"
+        "400":
+          description: Validation failed
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "401":
+          description: Not authenticated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "403":
+          description: Forbidden
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "429":
+          description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+  /me/notebook/notes/{id}/archive:
+    post:
+      operationId: archiveNotebookNote
+      tags:
+        - Notebook
+      summary: Archive a note (hidden from the default list, kept, its reminder is paused)
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/NotebookNote"
+        "400":
+          description: Validation failed
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "401":
+          description: Not authenticated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "403":
+          description: Forbidden
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "429":
+          description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+  /me/notebook/notes/{id}/restore:
+    post:
+      operationId: restoreNotebookNote
+      tags:
+        - Notebook
+      summary: Restore an archived note (its reminder resumes when still in the future)
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/NotebookNote"
+        "400":
+          description: Validation failed
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "401":
+          description: Not authenticated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "403":
+          description: Forbidden
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "429":
+          description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
 components:
   securitySchemes:
     bearerAuth:
@@ -7147,6 +7620,11 @@ components:
           maxLength: 64
         enabled:
           type: boolean
+        notebookNoteId:
+          anyOf:
+            - type: string
+              format: uuid
+            - type: "null"
         createdAt:
           type: string
           format: date-time
@@ -7795,6 +8273,354 @@ components:
             format: uuid
       required:
         - patternIds
+      additionalProperties: false
+    NotebookCategory:
+      type: string
+      enum:
+        - general
+        - orders
+        - deliveries
+        - shopping
+        - tools
+        - ideas
+    NotebookNoteType:
+      type: string
+      enum:
+        - note
+        - checklist
+        - delivery
+        - shopping
+    NotebookColor:
+      type: string
+      enum:
+        - default
+        - yellow
+        - pink
+        - green
+        - blue
+        - lilac
+    ChecklistItem:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        text:
+          type: string
+          minLength: 1
+          maxLength: 200
+        done:
+          type: boolean
+        quantity:
+          anyOf:
+            - type: string
+              maxLength: 40
+            - type: "null"
+      required:
+        - id
+        - text
+        - done
+        - quantity
+      additionalProperties: false
+    NotebookReminder:
+      type: object
+      properties:
+        date:
+          type: string
+          format: date
+          pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))$
+        time:
+          type: string
+          pattern: ^([01]\d|2[0-3]):[0-5]\d$
+        timezone:
+          type: string
+          minLength: 1
+          maxLength: 64
+      required:
+        - date
+        - time
+        - timezone
+      additionalProperties: false
+    NotebookNote:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        type:
+          $ref: "#/components/schemas/NotebookNoteType"
+        title:
+          type: string
+          maxLength: 120
+        body:
+          type: string
+          maxLength: 10000
+        items:
+          maxItems: 100
+          type: array
+          items:
+            $ref: "#/components/schemas/ChecklistItem"
+        customerName:
+          anyOf:
+            - type: string
+              maxLength: 80
+            - type: "null"
+        category:
+          $ref: "#/components/schemas/NotebookCategory"
+        color:
+          $ref: "#/components/schemas/NotebookColor"
+        pinned:
+          type: boolean
+        dueDate:
+          anyOf:
+            - type: string
+              format: date
+              pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))$
+            - type: "null"
+        reminder:
+          anyOf:
+            - $ref: "#/components/schemas/NotebookReminder"
+            - type: "null"
+        completed:
+          type: boolean
+        completedAt:
+          anyOf:
+            - type: string
+              format: date-time
+              pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z|([+-](?:[01]\d|2[0-3]):[0-5]\d)))$
+            - type: "null"
+        archivedAt:
+          anyOf:
+            - type: string
+              format: date-time
+              pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z|([+-](?:[01]\d|2[0-3]):[0-5]\d)))$
+            - type: "null"
+        createdAt:
+          type: string
+          format: date-time
+          pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z|([+-](?:[01]\d|2[0-3]):[0-5]\d)))$
+        updatedAt:
+          type: string
+          format: date-time
+          pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z|([+-](?:[01]\d|2[0-3]):[0-5]\d)))$
+      required:
+        - id
+        - type
+        - title
+        - body
+        - items
+        - customerName
+        - category
+        - color
+        - pinned
+        - dueDate
+        - reminder
+        - completed
+        - completedAt
+        - archivedAt
+        - createdAt
+        - updatedAt
+      additionalProperties: false
+    CreateNotebookNoteRequest:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        type:
+          default: note
+          $ref: "#/components/schemas/NotebookNoteType"
+        title:
+          default: ""
+          type: string
+          maxLength: 120
+        body:
+          default: ""
+          type: string
+          maxLength: 10000
+        items:
+          default: []
+          maxItems: 100
+          type: array
+          items:
+            $ref: "#/components/schemas/ChecklistItem"
+        customerName:
+          default: null
+          anyOf:
+            - type: string
+              maxLength: 80
+            - type: "null"
+        category:
+          default: general
+          $ref: "#/components/schemas/NotebookCategory"
+        color:
+          default: default
+          $ref: "#/components/schemas/NotebookColor"
+        pinned:
+          default: false
+          type: boolean
+        dueDate:
+          default: null
+          anyOf:
+            - type: string
+              format: date
+              pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))$
+            - type: "null"
+        reminder:
+          default: null
+          anyOf:
+            - $ref: "#/components/schemas/NotebookReminder"
+            - type: "null"
+        completed:
+          default: false
+          type: boolean
+      required:
+        - type
+        - title
+        - body
+        - items
+        - customerName
+        - category
+        - color
+        - pinned
+        - dueDate
+        - reminder
+        - completed
+      additionalProperties: false
+    UpdateNotebookNoteRequest:
+      type: object
+      properties:
+        type:
+          $ref: "#/components/schemas/NotebookNoteType"
+        title:
+          type: string
+          maxLength: 120
+        body:
+          type: string
+          maxLength: 10000
+        items:
+          maxItems: 100
+          type: array
+          items:
+            $ref: "#/components/schemas/ChecklistItem"
+        customerName:
+          anyOf:
+            - type: string
+              maxLength: 80
+            - type: "null"
+        category:
+          $ref: "#/components/schemas/NotebookCategory"
+        color:
+          $ref: "#/components/schemas/NotebookColor"
+        pinned:
+          type: boolean
+        dueDate:
+          anyOf:
+            - type: string
+              format: date
+              pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))$
+            - type: "null"
+        reminder:
+          anyOf:
+            - $ref: "#/components/schemas/NotebookReminder"
+            - type: "null"
+        completed:
+          type: boolean
+        expectedUpdatedAt:
+          type: string
+          format: date-time
+          pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z|([+-](?:[01]\d|2[0-3]):[0-5]\d)))$
+      required:
+        - expectedUpdatedAt
+      additionalProperties: false
+    NotebookNotePage:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/NotebookNote"
+        page:
+          type: integer
+          minimum: 1
+          maximum: 9007199254740991
+        pageSize:
+          type: integer
+          minimum: 1
+          maximum: 100
+        total:
+          type: integer
+          minimum: 0
+          maximum: 9007199254740991
+        hasMore:
+          type: boolean
+      required:
+        - items
+        - page
+        - pageSize
+        - total
+        - hasMore
+      additionalProperties: false
+    NotebookSummary:
+      type: object
+      properties:
+        active:
+          type: integer
+          minimum: 0
+          maximum: 9007199254740991
+        archived:
+          type: integer
+          minimum: 0
+          maximum: 9007199254740991
+        pinned:
+          type: integer
+          minimum: 0
+          maximum: 9007199254740991
+        completed:
+          type: integer
+          minimum: 0
+          maximum: 9007199254740991
+        byCategory:
+          type: object
+          properties:
+            general:
+              type: integer
+              minimum: 0
+              maximum: 9007199254740991
+            orders:
+              type: integer
+              minimum: 0
+              maximum: 9007199254740991
+            deliveries:
+              type: integer
+              minimum: 0
+              maximum: 9007199254740991
+            shopping:
+              type: integer
+              minimum: 0
+              maximum: 9007199254740991
+            tools:
+              type: integer
+              minimum: 0
+              maximum: 9007199254740991
+            ideas:
+              type: integer
+              minimum: 0
+              maximum: 9007199254740991
+          required:
+            - general
+            - orders
+            - deliveries
+            - shopping
+            - tools
+            - ideas
+          additionalProperties: false
+      required:
+        - active
+        - archived
+        - pinned
+        - completed
+        - byCategory
       additionalProperties: false
     AdminUserList:
       type: object
