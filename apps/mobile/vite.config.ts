@@ -41,7 +41,19 @@ export default defineConfig({
   publicDir: releaseBuild ? false : resolve(import.meta.dirname, '../../assets-private'),
   server: { port: 8100, strictPort: true, host: true },
   preview: { port: 8100, strictPort: true },
-  resolve: { dedupe: ['vue', 'vue-router', 'pinia', '@tanstack/vue-query'] },
+  resolve: {
+    dedupe: ['vue', 'vue-router', 'pinia', '@tanstack/vue-query'],
+    // A release build has no mock API at all (it could only ever be dead code, with sample data): the one place that
+    // loads it gets a stub that throws, so a misconfigured build fails loudly instead of showing mock content.
+    alias: releaseBuild
+      ? [
+          {
+            find: /^\.\/mock\/index\.ts$/,
+            replacement: resolve(import.meta.dirname, 'src/app/mockDisabled.ts'),
+          },
+        ]
+      : [],
+  },
   build: { target: 'es2022', sourcemap: !releaseBuild },
   test: {
     environment: 'happy-dom',

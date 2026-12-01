@@ -52,6 +52,9 @@ try {
   $env:VITE_API_BASE_URL = $ApiUrl
   pnpm exec vite build --emptyOutDir
   if ($LASTEXITCODE -ne 0) { throw 'vite build failed' }
+  # never ship a build that could run on mock data: the staging address must be inside the web bundle
+  $baked = Get-ChildItem (Join-Path $mobile 'dist\assets\*.js') | Select-String -Pattern ([regex]::Escape($ApiUrl)) -List
+  if (-not $baked) { throw "The API address $ApiUrl is not in the web bundle: this build would not talk to the real API" }
 
   if (-not (Test-Path $android)) { pnpm exec cap add android }
   Write-Host '== 2/5 capacitor sync'
