@@ -822,6 +822,17 @@ export const routes = [
     responses: { 200: MediaListSchema },
   },
   {
+    operationId: 'adminGetMedia',
+    method: 'get',
+    path: '/admin/media/{id}',
+    tag: 'Admin media',
+    summary:
+      'One media asset by id (any state), for the editor licence check and the media library',
+    auth: anyAdmin,
+    params: idParam,
+    responses: { 200: MediaAssetSchema, 404: ApiErrorSchema },
+  },
+  {
     operationId: 'adminCreateMediaUpload',
     method: 'post',
     path: '/admin/media/uploads',
