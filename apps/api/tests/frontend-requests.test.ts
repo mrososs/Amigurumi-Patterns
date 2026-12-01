@@ -134,3 +134,56 @@ describe('cross-origin media upload from the dashboard', () => {
     for (const name of ['Retry-After', 'X-Request-Id', 'ETag']) expect(exposed).toContain(name);
   });
 });
+
+describe('adminGetMedia (lookup by id)', () => {
+  beforeEach(seed);
+
+  it('lets any administrator read a finished asset with its licence and usage', async () => {
+    for (const who of ['owner', 'editor', 'analyst'] as const) {
+      const cookie = await loginAdmin(`${who}@example.test`);
+      const res = await call<{
+        id: string;
+        license: { status: string };
+        usageCount: number;
+        variants: { url: string }[];
+      }>(`/admin/media/${IDS.mediaCover}`, { cookie });
+      expect(res.status, who).toBe(200);
+      expect(res.body.id).toBe(IDS.mediaCover);
+      expect(res.body.license.status).toBe('confirmed');
+      expect(res.body.usageCount).toBeGreaterThan(0);
+      expect(res.body.variants[0]?.url).toContain('/api/v1/media/');
+    }
+  });
+
+  it('shows draft-only media to administrators with its real (unconfirmed) licence', async () => {
+    const cookie = await loginAdmin('editor@example.test');
+    const res = await call<{ license: { status: string } }>(`/admin/media/${IDS.mediaDraft}`, {
+      cookie,
+    });
+    expect(res.status).toBe(200);
+    expect(res.body.license.status).toBe('pending-confirmation');
+  });
+
+  it('answers 404 for unknown ids and for uploads that are not finished', async () => {
+    const cookie = await loginAdmin('editor@example.test');
+    expect(
+      (await call('/admin/media/0197a1f0-0000-7000-8000-0000000000ff', { cookie })).status,
+    ).toBe(404);
+    const target = await call<{ mediaId: string }>('/admin/media/uploads', {
+      method: 'POST',
+      cookie,
+      admin: true,
+      json: { fileName: 'wip.png', mimeType: 'image/png', bytes: 100 },
+    });
+    expect(target.status).toBe(201);
+    expect((await call(`/admin/media/${target.body.mediaId}`, { cookie })).status).toBe(404);
+  });
+
+  it('requires an administrator: anonymous and reader credentials are refused', async () => {
+    const reader = await registerReader();
+    expect((await call(`/admin/media/${IDS.mediaCover}`)).status).toBe(401);
+    expect((await call(`/admin/media/${IDS.mediaCover}`, { token: reader.token })).status).toBe(
+      401,
+    );
+  });
+});

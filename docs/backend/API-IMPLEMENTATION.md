@@ -1,6 +1,6 @@
 # API implementation
 
-`apps/api`: Cloudflare Worker, Hono, D1 via Drizzle, Better Auth, R2. Implements **all 92 operations** of `packages/contracts/src/routes.ts` (a test fails if one is missing; 3 of them carry raw image bytes and are mounted in `modules/raw.ts`: `getMedia`, `adminUploadMediaContent`, `uploadMyAvatar`/`getMyAvatar`).
+`apps/api`: Cloudflare Worker, Hono, D1 via Drizzle, Better Auth, R2. Implements **all 93 operations** of `packages/contracts/src/routes.ts` (a test fails if one is missing; 3 of them carry raw image bytes and are mounted in `modules/raw.ts`: `getMedia`, `adminUploadMediaContent`, `uploadMyAvatar`/`getMyAvatar`).
 
 ## Request pipeline
 

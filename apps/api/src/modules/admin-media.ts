@@ -147,6 +147,18 @@ export const adminMediaHandlers: HandlerMap = {
     return toMediaAsset(updated, mediaBaseUrl(c), 0);
   },
 
+  /** Any administrator may look up a finished asset by id; unfinished uploads are not visible (same rule as the list). */
+  async adminGetMedia({ c, db, params }) {
+    const [row] = await db
+      .select()
+      .from(mediaAssets)
+      .where(and(eq(mediaAssets.id, params.id), eq(mediaAssets.state, 'ready')))
+      .limit(1);
+    if (!row) throw notFound('Media');
+    const usage = await usageCounts(db, [row.id]);
+    return toMediaAsset(row, mediaBaseUrl(c), usage.get(row.id) ?? 0);
+  },
+
   async adminUpdateMedia({ c, db, admin, params, body }) {
     const { adminId } = requireAdmin({ admin });
     const [row] = await db
