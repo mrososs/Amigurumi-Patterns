@@ -1,9 +1,10 @@
-# Android device acceptance checklist (demo 0.9.2-demo)
+# Android device acceptance checklist (demo 0.9.3-demo)
 
-**This APK has not been run on a physical phone by the development team.** It was run on an Android 15 emulator (WebView 124):
-status bar and bottom navigation layout, the Back button on the main screens, screenshot blocking, staying signed in, the keyboard
-and the English voice reader. Everything else, and everything that depends on your phone's own Android System WebView, voices
-and navigation mode, is for you to confirm. Mark each row PASS, FAIL or a short note, and send the filled copy back.
+**Only part of this APK has been run on a physical phone, by the development team: one HONOR 400 (Android 16, WebView 157).** There:
+status bar and bottom navigation layout, the Back button and the double-press exit, tab screens and the screenshot block in the reader.
+An Android 15 emulator added staying signed in, the keyboard and the English voice reader. Everything else, and everything that depends
+on your own phone, its Android System WebView, voices and navigation mode, is for you to confirm. Mark each row PASS, FAIL or a short
+note, and send the filled copy back.
 
 Record once: phone model, Android version, installed text-to-speech engine and voices (Arabic, English), screen-lock type,
 date, tester.

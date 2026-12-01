@@ -215,6 +215,46 @@ test.describe('android layout: system bars and bottom navigation @native-layout'
     }
   });
 
+  test('screens outside the tabs close the system navigation zone; tab pages leave it to the tab bar', async ({
+    page,
+  }, testInfo) => {
+    onlyOncePerLanguage(testInfo);
+    const locale: Locale = localeOf(testInfo);
+    await seedPreferences(page, locale, { onboardingSeen: true, theme: 'light' });
+    await page.setViewportSize({ width: 360, height: 800 });
+    await signIn(page);
+    await simulateInsets(page, 32, 48);
+    const strip = (): Promise<{ height: string; position: string; color: string; bg: string }> =>
+      page.evaluate(() => {
+        const visible = [
+          ...document.querySelectorAll('ion-app > ion-router-outlet > .ion-page'),
+        ].find((el) => !el.classList.contains('ion-page-hidden'));
+        const after = visible ? getComputedStyle(visible, '::after') : null;
+        return {
+          height: after?.blockSize ?? 'none',
+          position: after?.position ?? 'none',
+          color: after?.backgroundColor ?? '',
+          bg: getComputedStyle(document.documentElement).getPropertyValue('--ag-bg').trim(),
+        };
+      });
+    for (const route of ['/settings', '/profile/edit', '/notifications']) {
+      await spaGoto(page, route);
+      await settle(page);
+      await page.waitForTimeout(300);
+      const s = await strip();
+      expect(s.height, `${locale} ${route}: strip as high as the inset`).toBe('48px');
+      expect(s.position, `${locale} ${route}: strip is positioned at the page bottom`).toBe(
+        'absolute',
+      );
+      expect(s.color, `${locale} ${route}: strip is opaque`).not.toBe('rgba(0, 0, 0, 0)');
+    }
+    // inside the tabs the tab bar owns that zone: no strip
+    await spaGoto(page, '/tabs/home');
+    await settle(page);
+    await page.waitForTimeout(300);
+    expect((await strip()).height, `${locale} /tabs/home: no strip over the tab bar`).toBe('auto');
+  });
+
   /** Scrolls the visible page to its end and returns how far its last element reaches below the usable screen area. */
   async function lastItemOverlap(page: Page, bottomInset: number): Promise<number> {
     return page.evaluate((inset) => {

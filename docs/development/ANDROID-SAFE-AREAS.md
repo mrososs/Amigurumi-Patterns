@@ -21,6 +21,7 @@ phone's own WebView reports is on the device checklist.
 | ----------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------- |
 | Top, left, right                    | The root router outlet (`ion-app > ion-router-outlet`) starts below the status bar and the display cutout. Every page lives inside it, so no page needs its own top padding. `--ion-safe-area-top` is 0 inside pages so Ionic toolbars do not add it again; overlays (modal, popover, alert, toast...) get the real value | `apps/mobile/src/theme/ionic.css` |
 | Bottom                              | The tab bar adds it once, as bottom padding (its background reaches the screen edge behind the gesture bar or the three buttons). Pages inside the tabs see `--ag-safe-bottom: 0px`; pages outside the tabs (reader, settings, edit profile...) keep the real value for their own bottom padding                          | `TabsPage.vue`, `theme/ionic.css` |
+| Bottom, pages outside the tabs      | A strip as high as the inset, in the page background, closes the navigation zone so scrolling content never shows behind the buttons or the gesture handle                                                                                                                                                                | `theme/ionic.css`                 |
 | Notches, punch holes                | `android:windowLayoutInDisplayCutoutMode=shortEdges` (values-v28 theme, written by `scripts/android-brand.mjs`); the cutout height is part of `env(safe-area-inset-top)`                                                                                                                                                  | `scripts/android-brand.mjs`       |
 | Keyboard                            | `interactive-widget=resizes-content` in the viewport meta, so the layout resizes when the keyboard opens                                                                                                                                                                                                                  | `index.html`                      |
 | Status / navigation bar icon colour | Follows the APP theme (not the phone's): light icons on the dark theme, dark icons on light and sepia                                                                                                                                                                                                                     | `src/native/systemBars.ts`        |
@@ -68,6 +69,18 @@ Run on a real phone. Record the Android version, the device, the navigation mode
 | 13  | Change the phone font size to the largest                                                               | The tab bar keeps its height; labels stay readable                                        | NOT RUN |
 | 14  | Repeat 1, 5 and 8 on Android 14, 15 and 16 where available                                              | Same result                                                                               | NOT RUN |
 | 15  | An older phone whose Android System WebView is older than version 140                                   | Same result (the WebView is padded natively instead of reporting insets)                  | NOT RUN |
+
+## Real phone verification (HONOR 400, Android 16, WebView 157, three-button navigation)
+
+0.9.1 reproduced the reported bug exactly (status bar over the logo, bell and search; tall bottom bar). 0.9.2 fixed both on
+this phone: Home, Explore and Profile start below the status bar, the tab row is compact and flush above the buttons, status
+bar icons readable on the dark theme, the Back chain works (tab to Home, toast "اضغط مرة أخرى للخروج من التطبيق", two quick
+presses leave the app), screenshots of the reader are refused by Android.
+
+It also found one more problem the emulators had not: on screens **outside the tabs** (category, reader, settings...) the
+content scrolled under the transparent navigation buttons. Fixed in 0.9.3 with a strip as high as the system inset, in the
+page background, at the bottom of every page that has no tab bar (`theme/ionic.css`, test "close the system navigation
+zone").
 
 ## Emulator verification (Android 15, WebView 124)
 

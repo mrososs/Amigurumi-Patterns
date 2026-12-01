@@ -12,8 +12,8 @@
 param(
   [string]$ToolsDir = 'D:\tools',
   [string]$ApiUrl = 'https://amigurumi-api-staging.amigurumi-patterns.workers.dev',
-  [string]$VersionName = '0.9.2-demo',
-  [string]$VersionCode = '3',
+  [string]$VersionName = '0.9.3-demo',
+  [string]$VersionCode = '4',
   # where the finished APK is copied; default: client-demo\ at the repository root (git-ignored)
   [string]$OutDir = ''
 )

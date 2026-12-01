@@ -5,7 +5,7 @@ This produces the **client demo** APK: installable on a phone, talking to the **
 |                | Demo build                                                     | Future Play release                      |
 | -------------- | -------------------------------------------------------------- | ---------------------------------------- |
 | Application id | `sa.amigurumi.patterns.demo`                                   | `sa.amigurumi.patterns`                  |
-| Version        | `0.9.2-demo` (code 3)                                          | decided at release                       |
+| Version        | `0.9.3-demo` (code 4)                                          | decided at release                       |
 | API            | `https://amigurumi-api-staging.amigurumi-patterns.workers.dev` | production API                           |
 | Signing        | demo keystore, kept outside the repository                     | upload key managed with Play App Signing |
 | Ads, push      | not wired (placeholders hidden, no push)                       | AdMob, FCM                               |

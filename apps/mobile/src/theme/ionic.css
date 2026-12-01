@@ -66,6 +66,22 @@ ion-app > ion-router-outlet {
 ion-tabs ion-router-outlet {
   --ag-safe-bottom: 0px;
 }
+/*
+ * Pages OUTSIDE the tabs (reader, category, settings...) scroll to the bottom edge of the screen, and with edge-to-edge
+ * drawing the navigation buttons (or the gesture handle) would sit on top of the scrolling content. A strip as high as the
+ * system inset, in the page background, closes that zone. Pages inside the tabs have the tab bar there instead.
+ * Found on a real phone (Android 16, WebView 157): photographs scrolled under the three buttons.
+ */
+ion-app > ion-router-outlet > .ion-page:not(:has(ion-tabs))::after {
+  content: '';
+  position: absolute;
+  inset-inline: 0;
+  inset-block-end: 0;
+  block-size: var(--ag-safe-bottom);
+  background: var(--ag-bg);
+  z-index: 1;
+  pointer-events: none;
+}
 ion-modal,
 ion-popover,
 ion-alert,
