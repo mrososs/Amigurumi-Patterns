@@ -46,10 +46,19 @@ const APPLY = flag('--apply');
 const LIMIT = Number(option('--limit', '13'));
 const DRAFTS = Number(option('--drafts', '2'));
 const HOLD = new Set(many('--hold').map((h) => h.toLowerCase()));
+// --local targets a Worker running on this machine (wrangler dev) for rehearsals and for reproducing problems.
+const LOCAL = flag('--local');
 const API = (
-  option('--api', 'https://amigurumi-api-staging.amigurumi-patterns.workers.dev') ?? ''
+  option(
+    '--api',
+    LOCAL
+      ? 'http://127.0.0.1:8787'
+      : 'https://amigurumi-api-staging.amigurumi-patterns.workers.dev',
+  ) ?? ''
 ).replace(/\/$/, '');
-const ADMIN_ORIGIN = 'https://amigurumi-admin-staging.amigurumi-patterns.workers.dev';
+const ADMIN_ORIGIN = LOCAL
+  ? 'http://localhost:4200'
+  : 'https://amigurumi-admin-staging.amigurumi-patterns.workers.dev';
 const SITES = [
   {
     host: 'www.arabamigurumi.com',
@@ -65,7 +74,10 @@ const SITES = [
   },
 ];
 
-if (!/^https:\/\/amigurumi-api-staging\.[a-z0-9-]+\.workers\.dev$/.test(API)) {
+const apiAllowed = LOCAL
+  ? /^http:\/\/(127\.0\.0\.1|localhost):\d+$/.test(API)
+  : /^https:\/\/amigurumi-api-staging\.[a-z0-9-]+\.workers\.dev$/.test(API);
+if (!apiAllowed) {
   console.error(
     'Refusing to run: --api must be the Amigurumi staging Worker (https://amigurumi-api-staging.<subdomain>.workers.dev).',
   );
@@ -145,7 +157,7 @@ function plan(site, entry) {
 }
 
 // ── 2. dry run: plan, validate, report ───────────────────────────────────
-const manifestFile = join(cache, 'imported.json');
+const manifestFile = join(cache, LOCAL ? 'imported.local.json' : 'imported.json');
 const manifest = existsSync(manifestFile) ? JSON.parse(readFileSync(manifestFile, 'utf8')) : {};
 const all = [];
 for (const site of SITES) for (const entry of await loadFeed(site)) all.push(plan(site, entry));
@@ -394,9 +406,16 @@ for (const p of chosen) {
   }
   try {
     const imageIds = new Map();
-    for (let i = 0; i < p.images.length; i += 1) {
-      const id = await uploadImage(p.images[i], p.title, p);
-      if (id) imageIds.set(p.images[i], id);
+    // Four photographs at a time: fast enough for ~40 photos per article, gentle on the Worker.
+    for (let i = 0; i < p.images.length; i += 4) {
+      const batch = p.images.slice(i, i + 4);
+      const ids = await Promise.all(
+        batch.map((url) => uploadImage(url, p.title, p).catch(() => null)),
+      );
+      batch.forEach((url, k) => {
+        const id = ids[k];
+        if (id) imageIds.set(url, id);
+      });
     }
     const coverUrl = p.images.find((u) => imageIds.has(u));
     if (!coverUrl) throw new Error('no usable cover photograph');
