@@ -44,6 +44,9 @@ const many = (name) => argv.flatMap((a, i) => (a === name ? [argv[i + 1]] : []))
 
 const APPLY = flag('--apply');
 const LIMIT = Number(option('--limit', '13'));
+// The admin upload endpoints are rate limited (60 uploads/hour per address, x5 on staging). Keep a representative,
+// evenly spaced subset of each article's photographs so a whole import fits the budget; the limit itself is never changed.
+const MAX_PHOTOS = Number(option('--max-photos', '14'));
 const DRAFTS = Number(option('--drafts', '2'));
 const HOLD = new Set(many('--hold').map((h) => h.toLowerCase()));
 // --local targets a Worker running on this machine (wrangler dev) for rehearsals and for reproducing problems.
@@ -102,6 +105,27 @@ async function loadFeed(site) {
   return entries;
 }
 
+/** Evenly spaced subset that always keeps the first (cover) and last photograph. */
+function samplePhotos(list, max) {
+  if (list.length <= max) return list;
+  const picked = new Set();
+  for (let i = 0; i < max; i += 1) picked.add(Math.round((i * (list.length - 1)) / (max - 1)));
+  return [...picked].sort((a, b) => a - b).map((i) => list[i]);
+}
+
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+/** Runs a request and waits out HTTP 429 (Retry-After) instead of failing; other statuses are returned as they are. */
+async function withRateLimit(send) {
+  for (let attempt = 0; ; attempt += 1) {
+    const res = await send();
+    if (res.status !== 429 || attempt >= 8) return res;
+    const wait = Math.min(Math.max(Number(res.headers.get('retry-after')) || 60, 5), 3700);
+    console.log(`  … rate limited by the API, waiting ${wait}s`);
+    await sleep(wait * 1000 + 500);
+  }
+}
+
 const slugOf = (url, title) => {
   const last = decodeURIComponent(new URL(url).pathname.split('/').pop() ?? '').replace(
     /\.html$/i,
@@ -125,7 +149,8 @@ function plan(site, entry) {
   const title = (entry.title?.$t ?? '').trim();
   const html = entry.content?.$t ?? '';
   const labels = (entry.category ?? []).map((c) => c.term);
-  const { blocks, images } = htmlToBlocks(html, { title });
+  const { blocks, images: allImages } = htmlToBlocks(html, { title });
+  const images = samplePhotos(allImages, MAX_PHOTOS);
   const text = plainText(blocks);
   const rights = assessRights({ title, text, imageCount: images.length, locale: site.locale });
   const slug = slugOf(url, title);
@@ -274,11 +299,13 @@ async function api(path, { method = 'GET', json, raw, headers = {}, expect } = {
   const h = { 'x-amigurumi-client': 'admin', origin: ADMIN_ORIGIN, ...headers };
   if (cookie) h.cookie = cookie;
   if (json !== undefined) h['content-type'] = 'application/json';
-  const res = await fetch(path.startsWith('http') ? path : `${API}/api/v1${path}`, {
-    method,
-    headers: h,
-    body: raw ?? (json === undefined ? undefined : JSON.stringify(json)),
-  });
+  const res = await withRateLimit(() =>
+    fetch(path.startsWith('http') ? path : `${API}/api/v1${path}`, {
+      method,
+      headers: h,
+      body: raw ?? (json === undefined ? undefined : JSON.stringify(json)),
+    }),
+  );
   const text = await res.text();
   let body;
   try {
@@ -374,11 +401,13 @@ async function uploadImage(url, alt, post) {
     json: { fileName: name, mimeType: type, bytes: bytes.byteLength },
     expect: [201],
   });
-  const put = await fetch(target.body.uploadUrl, {
-    method: 'PUT',
-    headers: { 'content-type': type },
-    body: bytes,
-  });
+  const put = await withRateLimit(() =>
+    fetch(target.body.uploadUrl, {
+      method: 'PUT',
+      headers: { 'content-type': type },
+      body: bytes,
+    }),
+  );
   if (put.status !== 200) return null;
   const lang = post.site.locale;
   await api(`/admin/media/${target.body.mediaId}/complete`, {
