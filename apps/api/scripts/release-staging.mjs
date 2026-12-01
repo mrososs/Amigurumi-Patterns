@@ -20,9 +20,9 @@
  */
 import { spawnSync } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { reorderDump } from './lib/dump-order.mjs';
 
@@ -36,6 +36,8 @@ const wranglerBin = join(apiDir, 'node_modules', 'wrangler', 'bin', 'wrangler.js
 const argv = process.argv.slice(2);
 // --rehearse: run the data-safety steps (2-4) against the LOCAL database instead of staging; no Cloudflare access at all.
 const REHEARSE = argv.includes('--rehearse');
+const adminDistArg = argv.includes('--admin-dist') ? argv[argv.indexOf('--admin-dist') + 1] : null;
+const ADMIN_URL = 'https://amigurumi-admin-staging.amigurumi-patterns.workers.dev';
 const adminEnvFile = argv.includes('--admin-env-file')
   ? argv[argv.indexOf('--admin-env-file') + 1]
   : null;
@@ -47,9 +49,9 @@ const fail = (message) => {
   process.exit(1);
 };
 
-function wrangler(args, { input, inherit = false, allowFail = false } = {}) {
+function wrangler(args, { input, inherit = false, allowFail = false, cwd = apiDir } = {}) {
   const result = spawnSync(process.execPath, [wranglerBin, ...args], {
-    cwd: apiDir,
+    cwd,
     encoding: 'utf8',
     input,
     stdio: inherit ? ['inherit', 'inherit', 'inherit'] : ['pipe', 'pipe', 'pipe'],
@@ -238,6 +240,35 @@ const guard = spawnSync(
 );
 if (guard.status !== 0) fail('The deployment guard refused the deployment.');
 wrangler(['deploy', '--env', 'staging'], { inherit: true });
+
+// ── 6b. admin dashboard (optional) ───────────────────────────────────────
+if (adminDistArg) {
+  say('\n[6b] Deploy the admin dashboard Worker (amigurumi-admin-staging)');
+  const dist = resolve(adminDistArg);
+  if (!existsSync(join(dist, 'index.html')))
+    fail(`${dist} has no index.html: build the dashboard first.`);
+  const proxyDir = join(apiDir, '..', '..', 'infrastructure', 'cloudflare', 'admin-proxy');
+  const proxyConfig = readFileSync(join(proxyDir, 'wrangler.jsonc'), 'utf8');
+  if (
+    !proxyConfig.includes(ACCOUNT_ID) ||
+    !proxyConfig.includes('"name": "amigurumi-admin-staging"')
+  )
+    fail(
+      'The admin proxy configuration does not point at the Amigurumi account / amigurumi-admin-staging.',
+    );
+  wrangler(['deploy', '--assets', dist, '--config', join(proxyDir, 'wrangler.jsonc')], {
+    inherit: true,
+    cwd: proxyDir,
+  });
+  const home = await fetch(`${ADMIN_URL}/`).catch(() => null);
+  const api = await fetch(`${ADMIN_URL}/api/v1/patterns?locale=en`).catch(() => null);
+  say(
+    `  ${home?.status === 200 ? '✓' : '✗'} dashboard served (HTTP ${home?.status ?? 'unreachable'})`,
+  );
+  say(
+    `  ${api?.status === 200 ? '✓' : '✗'} API reachable through the same origin (HTTP ${api?.status ?? 'unreachable'})`,
+  );
+}
 
 // ── 7. smoke ─────────────────────────────────────────────────────────────
 step(7, 'Live smoke test');

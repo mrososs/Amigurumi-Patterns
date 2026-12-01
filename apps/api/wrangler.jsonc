@@ -54,8 +54,8 @@
         "ENVIRONMENT": "staging",
         // Per-IP limits x5 so repeatable smoke tests do not need the limiter cleared. Per-account limits are unchanged.
         "RATE_LIMIT_MULTIPLIER": "5",
-        "ALLOWED_ORIGINS": "http://localhost:8100,http://localhost:4200",
-        "ADMIN_ALLOWED_ORIGINS": "http://localhost:4200",
+        "ALLOWED_ORIGINS": "http://localhost:8100,http://localhost:4200,https://localhost,capacitor://localhost",
+        "ADMIN_ALLOWED_ORIGINS": "http://localhost:4200,https://amigurumi-admin-staging.amigurumi-patterns.workers.dev",
         "MEDIA_PUBLIC_BASE_URL": "",
         "JWT_ISSUER": "amigurumi-api-staging",
         "JWT_AUDIENCE": "amigurumi-app-staging",
