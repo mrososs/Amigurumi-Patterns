@@ -136,7 +136,24 @@ const slugOf = (url, title) => {
     .replace(/[^\p{L}\p{N}]+/gu, '-')
     .replace(/^-+|-+$/g, '')
     .slice(0, 100);
-  return slug || `post-${createHash('sha1').update(title).digest('hex').slice(0, 10)}`;
+  const fromTitle = title
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}]+/gu, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 100)
+    .replace(/-+$/, '');
+  if (!slug || /^blog-post/.test(slug) || slug.length < 6)
+    return fromTitle || `post-${createHash('sha1').update(url).digest('hex').slice(0, 10)}`;
+  return slug;
+};
+const usedSlugs = new Set();
+/** Unique across both blogs: a repeated slug gets a short hash of its URL (stable between runs). */
+const uniqueSlug = (slug, url) => {
+  let candidate = slug;
+  if (usedSlugs.has(candidate))
+    candidate = `${slug.slice(0, 110)}-${createHash('sha1').update(url).digest('hex').slice(0, 6)}`;
+  usedSlugs.add(candidate);
+  return candidate;
 };
 const normTitle = (t) =>
   t
@@ -150,10 +167,10 @@ function plan(site, entry) {
   const html = entry.content?.$t ?? '';
   const labels = (entry.category ?? []).map((c) => c.term);
   const { blocks, images: allImages } = htmlToBlocks(html, { title });
-  const images = samplePhotos(allImages, MAX_PHOTOS);
+  const images = samplePhotos([...new Set(allImages)], MAX_PHOTOS);
   const text = plainText(blocks);
   const rights = assessRights({ title, text, imageCount: images.length, locale: site.locale });
-  const slug = slugOf(url, title);
+  const slug = uniqueSlug(slugOf(url, title), url);
   const held = HOLD.has(url.toLowerCase()) || HOLD.has(slug);
   const category = categoryFor(labels);
   const firstPara = blocks.find(
@@ -169,6 +186,7 @@ function plan(site, entry) {
     labels,
     blocks,
     images,
+    allImages: [...new Set(allImages)],
     text,
     summary,
     published: entry.published?.$t ?? '',
@@ -339,6 +357,9 @@ for (let page = 1; ; page += 1) {
   if (!r.body.hasMore) break;
 }
 const existingSlugs = new Set(existing.map((p) => p.slug));
+const existingSources = new Map(
+  existing.flatMap((p) => (p.credits ?? []).filter((c) => c.url).map((c) => [c.url, p.id])),
+);
 const existingTitles = new Set(existing.map((p) => normTitle(p.title)));
 
 // taxonomy
@@ -425,10 +446,59 @@ async function uploadImage(url, alt, post) {
   return target.body.mediaId;
 }
 
+if (flag('--rebuild')) {
+  const media = [];
+  for (let page = 1; ; page += 1) {
+    const r = await api(`/admin/media?page=${page}&pageSize=100`, { expect: [200] });
+    media.push(...r.body.items);
+    if (!r.body.hasMore) break;
+  }
+  const byName = new Map(media.map((m) => [m.fileName, m.id]));
+  const nameOf = (url) =>
+    basename(new URL(url).pathname)
+      .replace(/[^\w.-]+/g, '_')
+      .slice(0, 120) || 'photo';
+  let rebuilt = 0;
+  for (const p of all) {
+    const knownId = existingSources.get(p.url);
+    const known = knownId ? { id: knownId } : null;
+    if (!known) continue;
+    const imageIds = new Map();
+    // The deployed Worker may predate the chunked media usage fix: stay under 49 distinct photographs per article.
+    const usable = p.allImages.filter((url) => byName.has(nameOf(url)));
+    for (const url of samplePhotos(usable, Number(option('--rebuild-max', '45')))) {
+      imageIds.set(url, byName.get(nameOf(url)));
+    }
+    if (imageIds.size === 0) continue;
+    const detail = (await api(`/admin/patterns/${known.id}`, { expect: [200] })).body;
+    const article = ArticleDocumentSchema.parse({
+      ...blocksToArticle(p.blocks, { seed: p.slug, imageIds, fallbackAlt: p.title }),
+      revision: detail.article.revision + 1,
+    });
+    await api(`/admin/patterns/${known.id}`, {
+      method: 'PATCH',
+      json: { expectedRevision: detail.article.revision, article },
+      expect: [200],
+    });
+    rebuilt += 1;
+    console.log(
+      `  ↻ rebuilt ${p.site.locale} ${p.title.slice(0, 55)} (${imageIds.size} photos, ${article.content.content.length} blocks)`,
+    );
+  }
+  console.log(`\nRebuilt ${rebuilt} articles. Nothing was uploaded or deleted.`);
+  await api('/admin/auth/logout', { method: 'POST' });
+  process.exit(0);
+}
+
 const results = { published: 0, drafts: 0, skipped: 0, failed: 0, photos: 0 };
 const created = [];
 for (const p of chosen) {
-  if (manifest[p.url] || existingSlugs.has(p.slug) || existingTitles.has(normTitle(p.title))) {
+  if (
+    manifest[p.url] ||
+    existingSources.has(p.url) ||
+    existingSlugs.has(p.slug) ||
+    existingTitles.has(normTitle(p.title))
+  ) {
     console.log(`  = duplicate, skipped: ${p.title.slice(0, 60)}`);
     results.skipped += 1;
     continue;
@@ -487,6 +557,8 @@ for (const p of chosen) {
       results.published += 1;
     } else results.drafts += 1;
     manifest[p.url] = made.body.id;
+    manifest.__media = Object.fromEntries(mediaByUrl);
+    writeFileSync(manifestFile, JSON.stringify(manifest, null, 2));
     created.push({ id: made.body.id, post: p, status });
     console.log(
       `  + ${status.padEnd(9)} ${p.site.locale} ${p.title.slice(0, 60)} (${imageIds.size} photos)`,

@@ -202,7 +202,7 @@ export function htmlToBlocks(html, { title = '' } = {}) {
     if (text && t && (t.startsWith(text.slice(0, 20)) || text.startsWith(t.slice(0, 20))))
       blocks.shift();
   }
-  return { blocks, images: [...new Set(images)] };
+  return { blocks: groupRows(blocks), images: [...new Set(images)] };
 }
 
 const stripMarks = (content) =>
@@ -289,4 +289,31 @@ export function plainText(blocks) {
     else if (b.items) for (const item of b.items) out.push(item.map((n) => n.text ?? '').join(''));
   }
   return out.join('\n');
+}
+
+/**
+ * Runs of 3+ consecutive SHORT paragraphs (instruction rows such as "R12: 6 sc (36)", materials, abbreviations) become one
+ * bullet list: every row stays individually anchorable (list items), the article stays under the 500-block limit, and prose
+ * paragraphs (longer than 160 characters) are left alone.
+ */
+export function groupRows(blocks) {
+  const out = [];
+  let run = [];
+  const flush = () => {
+    if (run.length >= 3) {
+      for (let i = 0; i < run.length; i += 200)
+        out.push({ type: 'bulletList', items: run.slice(i, i + 200).map((b) => b.content) });
+    } else out.push(...run);
+    run = [];
+  };
+  for (const b of blocks) {
+    if (b.type === 'paragraph' && b.content.map((n) => n.text ?? '').join('').length <= 160)
+      run.push(b);
+    else {
+      flush();
+      out.push(b);
+    }
+  }
+  flush();
+  return out;
 }
