@@ -6,6 +6,14 @@ import {
   SetFeaturedPatternsRequestSchema,
   UpdateSettingsRequestSchema,
 } from './settings.ts';
+import {
+  CreateNotebookNoteRequestSchema,
+  NotebookListQuerySchema,
+  NotebookNotePageSchema,
+  NotebookNoteSchema,
+  NotebookSummarySchema,
+  UpdateNotebookNoteRequestSchema,
+} from './notebook.ts';
 import { ApiErrorSchema, IdSchema, OkSchema, PageQuerySchema, named } from './common.ts';
 import {
   AdminLoginRequestSchema,
@@ -1163,6 +1171,96 @@ export const routes = [
     auth: editors,
     body: SetFeaturedPatternsRequestSchema,
     responses: { 200: AppSettingsSchema, 400: ApiErrorSchema },
+  },
+
+  // ── Contract update 3: My Notebook (private personal notes) ─────────────
+  {
+    operationId: 'listNotebookNotes',
+    method: 'get',
+    path: '/me/notebook/notes',
+    tag: 'Notebook',
+    summary:
+      'The signed-in reader’s notebook notes: pinned first, then ordered by the chosen sort. Search and filters are applied on the server',
+    auth: user,
+    query: NotebookListQuerySchema,
+    responses: { 200: NotebookNotePageSchema },
+  },
+  {
+    operationId: 'getNotebookSummary',
+    method: 'get',
+    path: '/me/notebook/summary',
+    tag: 'Notebook',
+    summary: 'Counts for the notebook screen (active, archived, pinned, completed, per category)',
+    auth: user,
+    responses: { 200: NotebookSummarySchema },
+  },
+  {
+    operationId: 'getNotebookNote',
+    method: 'get',
+    path: '/me/notebook/notes/{id}',
+    tag: 'Notebook',
+    summary: 'One note. Someone else’s note is a 404, never a 403',
+    auth: user,
+    params: idParam,
+    responses: { 200: NotebookNoteSchema, 404: ApiErrorSchema },
+  },
+  {
+    operationId: 'createNotebookNote',
+    method: 'post',
+    path: '/me/notebook/notes',
+    tag: 'Notebook',
+    summary:
+      'Create a note. A client-generated id makes retries and offline creation idempotent: an existing id of the same reader answers 200 with the stored note',
+    auth: user,
+    body: CreateNotebookNoteRequestSchema,
+    responses: { 200: NotebookNoteSchema, 201: NotebookNoteSchema, 400: ApiErrorSchema },
+  },
+  {
+    operationId: 'updateNotebookNote',
+    method: 'patch',
+    path: '/me/notebook/notes/{id}',
+    tag: 'Notebook',
+    summary:
+      'Partial update with optimistic concurrency (expectedUpdatedAt). Pin, complete, check items, set due date and reminder all go through here',
+    auth: user,
+    params: idParam,
+    body: UpdateNotebookNoteRequestSchema,
+    responses: {
+      200: NotebookNoteSchema,
+      400: ApiErrorSchema,
+      404: ApiErrorSchema,
+      409: ApiErrorSchema,
+    },
+  },
+  {
+    operationId: 'archiveNotebookNote',
+    method: 'post',
+    path: '/me/notebook/notes/{id}/archive',
+    tag: 'Notebook',
+    summary: 'Archive a note (hidden from the default list, kept, its reminder is paused)',
+    auth: user,
+    params: idParam,
+    responses: { 200: NotebookNoteSchema, 404: ApiErrorSchema },
+  },
+  {
+    operationId: 'restoreNotebookNote',
+    method: 'post',
+    path: '/me/notebook/notes/{id}/restore',
+    tag: 'Notebook',
+    summary: 'Restore an archived note (its reminder resumes when still in the future)',
+    auth: user,
+    params: idParam,
+    responses: { 200: NotebookNoteSchema, 404: ApiErrorSchema },
+  },
+  {
+    operationId: 'deleteNotebookNote',
+    method: 'delete',
+    path: '/me/notebook/notes/{id}',
+    tag: 'Notebook',
+    summary: 'Permanently delete a note and its linked reminder',
+    auth: user,
+    params: idParam,
+    responses: { 200: OkSchema, 404: ApiErrorSchema },
   },
 ] as const satisfies readonly RouteDef[];
 
