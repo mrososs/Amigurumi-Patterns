@@ -238,6 +238,12 @@ importers:
         specifier: ^9.0.0
         version: 9.0.0
 
+  infrastructure/cloudflare/admin-proxy:
+    devDependencies:
+      vitest:
+        specifier: ^5.1.2
+        version: 5.1.2(@types/node@24.19.4)(happy-dom@21.0.4)(vite@8.4.0(@types/node@24.19.4)(esbuild@0.28.2)(sass@1.108.2)(tsx@4.23.15)(yaml@2.9.1))
+
   packages/api-client:
     dependencies:
       '@amigurumi/article-schema':
@@ -270,12 +276,6 @@ importers:
       vue:
         specifier: ^3.5.46
         version: 3.5.46(typescript@6.0.3)
-
-  infrastructure/cloudflare/admin-proxy:
-    devDependencies:
-      vitest:
-        specifier: ^5.1.2
-        version: 5.1.2(@types/node@24.19.4)(vite@8.4.0(@types/node@24.19.4)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1))
 
   packages/article-schema:
     dependencies:

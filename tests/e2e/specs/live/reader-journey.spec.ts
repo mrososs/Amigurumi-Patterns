@@ -89,7 +89,10 @@ test('reader: register, read, save, highlight, note, progress, reload, persisten
     await selectInParagraph(page, 0);
     const toolbar = page.getByRole('toolbar');
     await expect(toolbar).toBeVisible();
-    await tap(page, toolbar.getByRole('button', { name: exact(label(locale, 'reader.selection.highlight')) }));
+    await tap(
+      page,
+      toolbar.getByRole('button', { name: exact(label(locale, 'reader.selection.highlight')) }),
+    );
     await expect(page.locator('.ag-article mark.ag-annotation')).toHaveCount(marksBefore + 1);
     // the app closes the toolbar and clears the selection after saving; a person waits for that before selecting again
     await expect(toolbar).toBeHidden();
@@ -98,7 +101,10 @@ test('reader: register, read, save, highlight, note, progress, reload, persisten
     const noteText = `e2e note ${Date.now().toString(36)}`;
     await selectInParagraph(page, 0);
     await expect(toolbar).toBeVisible();
-    await tap(page, toolbar.getByRole('button', { name: exact(label(locale, 'reader.selection.addNote')) }));
+    await tap(
+      page,
+      toolbar.getByRole('button', { name: exact(label(locale, 'reader.selection.addNote')) }),
+    );
     await page.locator('textarea').first().fill(noteText);
     await page.getByRole('button', { name: exact(label(locale, 'reader.note.save')) }).click();
     await expect(page.locator('.ag-article mark.ag-annotation')).toHaveCount(marksBefore + 2);
