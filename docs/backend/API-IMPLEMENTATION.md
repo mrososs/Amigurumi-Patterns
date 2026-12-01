@@ -85,3 +85,8 @@ The route table makes handlers type-safe: a handler's `params`, `query`, `body` 
 | Publication gate                                            | server-side: `blocked` licence never publishes; production also requires `confirmed`.                                                                                                                                                                                                                                     |
 
 Deferred by decision: bulk admin actions (not essential).
+
+## Takedown behaviour (2026-12-01)
+
+- **Catalogue caching:** public catalogue GETs (`/patterns`, `/home`, categories, tags, search) are `public, max-age=0, must-revalidate`. They may be stored but are revalidated on every use, so unpublishing or archiving removes a pattern from the very next request. Media was already `public, no-cache` with `ETag`/`304`.
+- **Saved patterns:** `GET /me/favorites` returns only patterns that are currently published. A pattern that is unpublished or archived disappears from the reader's saved list (the favourite row is kept and reappears if the pattern is published again). The API never returns an unpublished pattern's title or summary to a reader. The app's "unavailable" card therefore cannot be triggered by this endpoint; showing it would need a contract change that exposes withdrawn patterns, which was deliberately not done.
