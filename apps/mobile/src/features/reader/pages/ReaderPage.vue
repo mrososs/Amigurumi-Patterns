@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, nextTick, onMounted, ref, shallowRef, watch } from 'vue';
+import { computed, onMounted, ref, shallowRef, watch } from 'vue';
 import {
   IonContent,
   IonPage,
@@ -14,7 +14,6 @@ import { useRoute, useRouter } from 'vue-router';
 import { useI18n } from 'vue-i18n';
 import { ArticleRenderer } from '@amigurumi/article-renderer';
 import { extractToc } from '@amigurumi/article-schema';
-import type { ReadingSettings } from '@amigurumi/design-tokens';
 import { AgButton, StatePanel } from '@amigurumi/ui';
 import { usePreferencesStore } from '../../../stores/preferences.ts';
 import { useSessionStore } from '../../../stores/session.ts';
@@ -31,6 +30,7 @@ import { useReattach } from '../composables/useReattach.ts';
 import { useReaderScroll } from '../composables/useReaderScroll.ts';
 import { useReaderTarget } from '../composables/useReaderTarget.ts';
 import { useReadingPreferencesSync } from '../composables/useReadingPreferencesSync.ts';
+import { useReaderSheets } from '../composables/useReaderSheets.ts';
 import { useReadingProgress } from '../composables/useReadingProgress.ts';
 import { useSelectionToolbar } from '../composables/useSelectionToolbar.ts';
 import { useToast } from '../composables/useToast.ts';
@@ -184,26 +184,12 @@ const notesCount = computed(() =>
 const voice = useVoiceReader(article, locale);
 const { voiceLabel } = useVoiceFollow(voice, article, articleBox, scroller, scroll);
 
-// Sheets.
-const sheet = ref<'toc' | 'appearance' | null>(null);
-async function chooseHit(index: number): Promise<void> {
-  sheet.value = null;
-  await nextTick();
-  if (!search.choose(index)) search.clearMarks();
-}
-function jumpToHeading(id: string): void {
-  sheet.value = null;
-  void nextTick(() => scroll.jumpToBlock(id, true));
-}
-function changeAppearance(patch: Partial<ReadingSettings>): void {
-  if (patch.theme) preferences.setTheme(patch.theme);
-  if (patch.fontSize) preferences.setFontSize(patch.fontSize);
-  if (patch.lineSpacing) preferences.setLineSpacing(patch.lineSpacing);
-}
-function closeAppearance(): void {
-  sheet.value = null;
-  prefsSync.flush();
-}
+// Sheets (contents, appearance).
+const { sheet, chooseHit, jumpToHeading, changeAppearance, closeAppearance } = useReaderSheets({
+  search,
+  scroll,
+  prefsSync,
+});
 function onArticleClick(event: MouseEvent): void {
   const target = event.target;
   if (!(target instanceof Element) || !target.closest('mark.ag-annotation')) actions.closeTapped();

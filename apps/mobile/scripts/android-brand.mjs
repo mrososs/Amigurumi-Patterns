@@ -35,7 +35,10 @@ edit(join(app, 'build.gradle'), (s) => {
   out = out.replace(/versionCode \d+/, `versionCode ${VERSION_CODE}`);
   out = out.replace(/versionName "[^"]*"/, `versionName "${VERSION_NAME}"`);
   if (!out.includes('applicationIdSuffix')) {
-    out = out.replace(/applicationId "sa\.amigurumi\.patterns"/, 'applicationId "sa.amigurumi.patterns"\n        // demo build: installs next to (never over) a future Play Store release\n        // applicationIdSuffix is set on the build type below');
+    out = out.replace(
+      /applicationId "sa\.amigurumi\.patterns"/,
+      'applicationId "sa.amigurumi.patterns"\n        // demo build: installs next to (never over) a future Play Store release\n        // applicationIdSuffix is set on the build type below',
+    );
   }
   if (!out.includes('signingConfigs')) {
     out = out.replace(
@@ -76,7 +79,10 @@ edit(join(app, 'src/main/AndroidManifest.xml'), (s) =>
 // ── App name (Arabic and English) ───────────────────────────────────────────
 edit(join(res, 'values/strings.xml'), (s) =>
   s
-    .replace(/<string name="app_name">[^<]*<\/string>/, '<string name="app_name">Amigurumi Patterns</string>')
+    .replace(
+      /<string name="app_name">[^<]*<\/string>/,
+      '<string name="app_name">Amigurumi Patterns</string>',
+    )
     .replace(
       /<string name="title_activity_main">[^<]*<\/string>/,
       '<string name="title_activity_main">Amigurumi Patterns</string>',
@@ -122,14 +128,30 @@ const brand = join(repo, 'assets-private/brand');
 const mascot = join(brand, 'mascot.png');
 const wordmark = join(brand, 'wordmark-ar.png');
 if (!existsSync(mascot) || !existsSync(wordmark)) {
-  console.warn('Brand files not found in assets-private/brand: keeping the default Capacitor icon and splash.');
+  console.warn(
+    'Brand files not found in assets-private/brand: keeping the default Capacitor icon and splash.',
+  );
 } else if (process.platform === 'win32') {
   execFileSync(
     'powershell.exe',
-    ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', join(root, 'scripts/android-icons.ps1'), '-ResDir', res, '-MascotPath', mascot, '-WordmarkPath', wordmark],
+    [
+      '-NoProfile',
+      '-ExecutionPolicy',
+      'Bypass',
+      '-File',
+      join(root, 'scripts/android-icons.ps1'),
+      '-ResDir',
+      res,
+      '-MascotPath',
+      mascot,
+      '-WordmarkPath',
+      wordmark,
+    ],
     { stdio: 'inherit' },
   );
 } else {
-  console.warn('Icon generation uses Windows PowerShell; generate the icons on Windows or replace the files by hand.');
+  console.warn(
+    'Icon generation uses Windows PowerShell; generate the icons on Windows or replace the files by hand.',
+  );
 }
 console.log('Android project branded for the client demo.');

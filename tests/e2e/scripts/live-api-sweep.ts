@@ -12,7 +12,9 @@
  * invites and disables an administrator and creates an advertising placement (there is no delete operation for
  * either), so it must not run against staging.
  */
+import { execSync } from 'node:child_process';
 import { writeFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import {
   ApiClientError,
   createApiClient,
@@ -114,6 +116,19 @@ async function step<T>(
 }
 
 const uid = Date.now().toString(36);
+
+/**
+ * Local only. The API cannot create a notification (they come from the reminder scheduler) and cannot delete an ad
+ * placement (one per slot, no delete operation), so the sweep prepares those rows in the throw-away LOCAL database and
+ * then exercises the real endpoints. It is never used against staging.
+ */
+function localD1(sql: string): void {
+  if (target !== 'local') throw new Error('localD1 is for the local Worker only');
+  execSync(`pnpm exec wrangler d1 execute DB --local --command "${sql}"`, {
+    cwd: resolve(import.meta.dirname, '../../../apps/api'),
+    stdio: 'ignore',
+  });
+}
 const reader = {
   email: `sweep-${uid}@example.test`,
   password: `Sweep-${uid}-Pass-1`,
@@ -386,6 +401,11 @@ async function main() {
         app.call('deleteNotebookNote', { params: { id: notebookId } }),
       );
     }
+    if (target === 'local') {
+      localD1(
+        `INSERT INTO notifications (id, user_id, kind, title, body, created_at) VALUES ('${nid(70)}', '${registered.user.id}', 'system', 'Sweep notification', 'Seeded for markNotificationRead', '${new Date().toISOString()}')`,
+      );
+    }
     const notifications = await step('listNotifications', '200', () =>
       app.call('listNotifications', {}),
     );
@@ -518,6 +538,7 @@ async function adminSweep(categoryId: string | null, guest: ApiClient) {
     everyNth: null,
     reservedHeight: 100,
   } as const;
+  if (target === 'local') localD1("DELETE FROM ad_placements WHERE slot = 'explore-grid'");
   const placements = await admin.call('adminListAdPlacements').catch(() => undefined);
   const existing = placements?.items.find((p) => p.slot === 'explore-grid');
   if (!existing)
@@ -526,6 +547,15 @@ async function adminSweep(categoryId: string | null, guest: ApiClient) {
         body: { ...placementBody, slot: 'explore-grid', everyNth: 6 },
       }),
     );
+  await step(
+    'adminCreateAdPlacement',
+    '409 duplicate slot',
+    () =>
+      admin.call('adminCreateAdPlacement', {
+        body: { ...placementBody, slot: 'explore-grid', everyNth: 6 },
+      }),
+    { expectError: 409 },
+  );
   const target1 =
     existing ?? (await admin.call('adminListAdPlacements').catch(() => undefined))?.items[0];
   if (target1)
