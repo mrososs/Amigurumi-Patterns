@@ -827,7 +827,7 @@ export const routes = [
     path: '/admin/media/{id}',
     tag: 'Admin media',
     summary:
-      'One media asset by id (any state), for the editor licence check and the media library',
+      'One finished media asset by id, for the editor licence check and the media library (unfinished uploads are 404)',
     auth: anyAdmin,
     params: idParam,
     responses: { 200: MediaAssetSchema, 404: ApiErrorSchema },
