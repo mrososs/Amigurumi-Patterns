@@ -124,7 +124,7 @@ function withRules<T extends z.ZodType<NotebookRuleInput>>(schema: T): T {
     for (const issue of checkNotebookNoteRules(value)) {
       ctx.addIssue({ code: 'custom', path: [issue.path], message: issue.message });
     }
-  }) as unknown as T;
+  });
 }
 
 export const NotebookNoteSchema = named(
