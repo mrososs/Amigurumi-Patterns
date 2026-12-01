@@ -1,13 +1,13 @@
 // Builds client-demo/ANDROID-DEVICE-CHECKLIST.md from the three native verification tables, so the checklist the tester
 // uses is always the same text as the one in the engineering docs.
 //
-//   node scripts/build-device-checklist.mjs [--version 0.9.1-demo]
+//   node scripts/build-device-checklist.mjs [--version 0.9.2-demo]
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 
 const root = resolve(import.meta.dirname, '../../..');
 const versionIndex = process.argv.indexOf('--version');
-const VERSION = versionIndex > 0 ? process.argv[versionIndex + 1] : '0.9.1-demo';
+const VERSION = versionIndex > 0 ? process.argv[versionIndex + 1] : '0.9.2-demo';
 
 /** The data rows of the first markdown table that follows `heading`, as arrays of cells. */
 function tableRows(file, heading) {
@@ -52,9 +52,10 @@ const section = (title, rows, textColumn) => {
 
 const md = `# Android device acceptance checklist (demo ${VERSION})
 
-**Nothing in this APK has been run on an Android device by the development team.** No emulator can run on the build machine
-(hardware virtualisation is off) and no phone was attached. This checklist is the acceptance test. Mark each row PASS, FAIL
-or a short note, and send the filled copy back.
+**This APK has not been run on a physical phone by the development team.** It was run on an Android 15 emulator (WebView 124):
+status bar and bottom navigation layout, the Back button on the main screens, screenshot blocking, staying signed in, the keyboard
+and the English voice reader. Everything else, and everything that depends on your phone's own Android System WebView, voices
+and navigation mode, is for you to confirm. Mark each row PASS, FAIL or a short note, and send the filled copy back.
 
 Record once: phone model, Android version, installed text-to-speech engine and voices (Arabic, English), screen-lock type,
 date, tester.

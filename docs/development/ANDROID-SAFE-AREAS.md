@@ -1,10 +1,11 @@
-# Android safe areas, status bar and bottom navigation
+undefined EMULATOR OK (sign-in keyboard) |undefined EMULATOR OK (Android 15, WebView 124) |undefined EMULATOR OK (Android 15, WebView 124) |undefined EMULATOR OK (Android 15, WebView 124) |undefined EMULATOR OK (Android 15, WebView 124) |# Android safe areas, status bar and bottom navigation
 
 Fixes for three problems seen on a real phone running the demo APK (0.9.1-demo): the status bar covered the Home header and
 the search field, the bottom navigation was far taller than designed, and content sat behind it.
 
-**Nothing here has been run on an Android device by the development team.** The geometry is proven in a browser with the
-insets Android reports simulated (see "How it is tested"). What a real WebView reports is on the device checklist.
+**Not yet run on a physical phone.** The geometry is proven in a browser with the insets Android reports simulated (see
+"How it is tested") and then confirmed on an Android 15 emulator (WebView 124; gesture and three-button navigation). What the
+phone's own WebView reports is on the device checklist.
 
 ## Root causes
 
@@ -68,7 +69,17 @@ Run on a real phone. Record the Android version, the device, the navigation mode
 | 14  | Repeat 1, 5 and 8 on Android 14, 15 and 16 where available                                              | Same result                                                                               | NOT RUN |
 | 15  | An older phone whose Android System WebView is older than version 140                                   | Same result (the WebView is padded natively instead of reporting insets)                  | NOT RUN |
 
+## Emulator verification (Android 15, WebView 124)
+
+Signed 0.9.2-demo APK on the `google_apis` Android 15 image, 1080x2400: Home header, logo, bell and search start below the status
+bar; the tab row is 64dp plus one system inset (three-button: the bar ends exactly above the navigation buttons; gesture: the bar
+background reaches the edge); the last Home item scrolls fully above the bar; the keyboard resizes the page on the sign-in
+screen. Screenshots are in the delivery folder under `screenshots/android-emulator/`.
+
+Also tried: an Android 16.1 emulator image. Its WebView is 134 (still below 140) and the image was unstable in this setup
+(screenshots crash the guest graphics), so it gave no result.
+
 ## Not verified on a device
 
-WebView 140+ versus older WebView behaviour; the real insets on three-button navigation, gesture navigation, notches and
+WebView 140+ (the path the phone is most likely on; no emulator image with such a WebView was available), older WebView behaviour; the real insets on three-button navigation, gesture navigation, notches and
 punch holes; status-bar icon contrast; keyboard behaviour; Android 14, 15 and 16. See `client-demo/ANDROID-DEVICE-CHECKLIST.md`.
