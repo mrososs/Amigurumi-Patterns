@@ -27,9 +27,13 @@ import { readSettings } from '../services/settings.ts';
 import { normalizeSearch } from '../utils/text.ts';
 import type { HandlerMap } from '../routes/define.ts';
 
-/** Public catalogue responses are cacheable at the edge for a minute; drafts never reach these handlers. */
+/**
+ * Public catalogue responses may be stored but must be revalidated on every use (`no-cache`), so an unpublished or archived
+ * pattern disappears from the next request instead of lingering for a minute in a browser or CDN cache. Drafts never reach
+ * these handlers.
+ */
 function cachePublic(c: Context<AppEnv>): void {
-  c.header('Cache-Control', 'public, max-age=60, stale-while-revalidate=300');
+  c.header('Cache-Control', 'public, max-age=0, must-revalidate');
 }
 
 export function toAdPlacement(row: typeof adPlacements.$inferSelect): AdPlacement {
