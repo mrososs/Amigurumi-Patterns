@@ -114,9 +114,10 @@ export function registerRoutes(app: Hono<AppEnv>, handlers: HandlerMap): void {
       } as Ctx<OperationId>;
 
       const result = await handler(ctx);
+      const finalStatus = c.get('successStatus') ?? status;
 
       if (c.var.config.validateResponses) {
-        const schema = route.responses[status];
+        const schema = route.responses[finalStatus];
         const check = schema?.safeParse(result);
         if (check && !check.success) {
           console.error(
@@ -134,7 +135,7 @@ export function registerRoutes(app: Hono<AppEnv>, handlers: HandlerMap): void {
           );
         }
       }
-      return c.json(result as object, status as ContentfulStatusCode);
+      return c.json(result as object, finalStatus as ContentfulStatusCode);
     });
   }
 }

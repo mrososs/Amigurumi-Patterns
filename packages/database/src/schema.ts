@@ -430,9 +430,71 @@ export const reminders = sqliteTable(
     date: text('date'),
     timezone: text('timezone').notNull(),
     enabled: integer('enabled', { mode: 'boolean' }).notNull().default(true),
+    /** Set when this reminder mirrors a notebook note (managed only through the note). Same id as the note. */
+    notebookNoteId: text('notebook_note_id').references(() => notebookNotes.id, {
+      onDelete: 'cascade',
+    }),
     createdAt: createdAt(),
   },
-  (t) => [index('reminders_user_idx').on(t.userId)],
+  (t) => [
+    index('reminders_user_idx').on(t.userId),
+    index('reminders_notebook_idx').on(t.notebookNoteId),
+  ],
+);
+
+/**
+ * MY NOTEBOOK: standalone private notes (separate from pattern annotations). Owner-only; removed with the account.
+ * `search_text` holds the normalised title, body, item text and customer name for substring search.
+ */
+export const notebookNotes = sqliteTable(
+  'notebook_notes',
+  {
+    id: id(),
+    userId: text('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    type: text('type', { enum: ['note', 'checklist', 'delivery', 'shopping'] }).notNull(),
+    title: text('title').notNull(),
+    body: text('body').notNull(),
+    customerName: text('customer_name'),
+    category: text('category', {
+      enum: ['general', 'orders', 'deliveries', 'shopping', 'tools', 'ideas'],
+    }).notNull(),
+    color: text('color', {
+      enum: ['default', 'yellow', 'pink', 'green', 'blue', 'lilac'],
+    }).notNull(),
+    pinned: integer('pinned', { mode: 'boolean' }).notNull().default(false),
+    dueDate: text('due_date'),
+    reminderDate: text('reminder_date'),
+    reminderTime: text('reminder_time'),
+    reminderTz: text('reminder_tz'),
+    completed: integer('completed', { mode: 'boolean' }).notNull().default(false),
+    completedAt: iso('completed_at'),
+    archivedAt: iso('archived_at'),
+    searchText: text('search_text').notNull().default(''),
+    createdAt: createdAt(),
+    updatedAt: text('updated_at').notNull(),
+  },
+  (t) => [
+    index('notebook_user_list_idx').on(t.userId, t.archivedAt, t.pinned, t.updatedAt),
+    index('notebook_user_due_idx').on(t.userId, t.dueDate),
+    index('notebook_user_category_idx').on(t.userId, t.category),
+  ],
+);
+
+export const notebookItems = sqliteTable(
+  'notebook_items',
+  {
+    id: id(),
+    noteId: text('note_id')
+      .notNull()
+      .references(() => notebookNotes.id, { onDelete: 'cascade' }),
+    position: integer('position').notNull(),
+    text: text('text').notNull(),
+    done: integer('done', { mode: 'boolean' }).notNull().default(false),
+    quantity: text('quantity'),
+  },
+  (t) => [index('notebook_items_note_idx').on(t.noteId, t.position)],
 );
 
 export const notificationPreferences = sqliteTable('notification_preferences', {

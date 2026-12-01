@@ -43,3 +43,6 @@ Thumbs.db
 .idea/
 .vscode/*
 !.vscode/extensions.json
+
+# local backups taken by release-staging (may contain password hashes)
+.backups/

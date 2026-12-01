@@ -10,6 +10,7 @@ import { authHandlers } from './auth.ts';
 import { authExtraHandlers } from './auth-extra.ts';
 import { catalogHandlers } from './catalog.ts';
 import { libraryHandlers } from './library.ts';
+import { notebookHandlers } from './notebook.ts';
 import { notificationHandlers } from './notifications.ts';
 
 /** One entry per feature module; every operation of the contract's route table is implemented in exactly one of them. */
@@ -19,6 +20,7 @@ export const handlers: HandlerMap = {
   ...adminAuthHandlers,
   ...catalogHandlers,
   ...libraryHandlers,
+  ...notebookHandlers,
   ...notificationHandlers,
   ...analyticsHandlers,
   ...adminPatternHandlers,

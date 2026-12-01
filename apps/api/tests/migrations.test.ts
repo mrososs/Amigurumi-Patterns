@@ -58,6 +58,7 @@ describe('database migrations', () => {
     expect(applied.map((m) => m.name)).toEqual([
       '0000_init.sql',
       '0001_email_verified_avatars_push.sql',
+      '0002_notebook.sql',
     ]);
   });
 
