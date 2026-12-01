@@ -202,7 +202,7 @@ export function htmlToBlocks(html, { title = '' } = {}) {
     if (text && t && (t.startsWith(text.slice(0, 20)) || text.startsWith(t.slice(0, 20))))
       blocks.shift();
   }
-  return { blocks: groupRows(blocks), images: [...new Set(images)] };
+  return { blocks: groupRows(tidyBlocks(blocks)), images: [...new Set(images)] };
 }
 
 const stripMarks = (content) =>
@@ -316,4 +316,65 @@ export function groupRows(blocks) {
   }
   flush();
   return out;
+}
+
+// ── clean-up of plain-text markup that the authors typed into their posts ──────────────────────────────────────────
+
+/**
+ * The blogs contain Markdown-style leftovers typed by hand: "** note", "**bold**", "__x__", "# heading", "[text](http...)".
+ * A balanced **...** pair becomes a real bold mark; any other "**" (including a leading "** " note marker) is removed;
+ * link remnants keep their text; HTML entities that survived are decoded.
+ */
+export function cleanMarkup(text) {
+  return text
+    .replace(/&nbsp;/g, ' ')
+    .replace(/&amp;/g, '&')
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+    .replace(/\[([^\]]+)\]\((?:https?:)?\/\/[^)\s]*\)?/g, '$1')
+    .replace(/\]\(https?:[^)\s]*\)?/g, '')
+    .replace(/^\s*#{1,6}\s+/, '')
+    .replace(/__+/g, '');
+}
+
+function tidyInline(content) {
+  const out = [];
+  for (const node of content) {
+    if (node.type !== 'text') {
+      out.push(node);
+      continue;
+    }
+    const text = cleanMarkup(node.text);
+    const parts = text.split('**');
+    const marks = node.marks ?? [];
+    const push = (t, extra) => {
+      if (!t) return;
+      const m =
+        extra && !marks.some((x) => x.type === 'bold') ? [...marks, { type: 'bold' }] : marks;
+      out.push({ type: 'text', text: t, ...(m.length ? { marks: m } : {}) });
+    };
+    if (parts.length >= 3 && parts.length % 2 === 1) parts.forEach((t, i) => push(t, i % 2 === 1));
+    else push(parts.join(''), false); // unbalanced or leading note marker: drop the asterisks
+  }
+  // a note marker may leave a leading space
+  while (out.length && out[0].type === 'text') {
+    out[0] = { ...out[0], text: out[0].text.replace(/^\s+/, '') };
+    if (out[0].text) break;
+    out.shift();
+  }
+  return out.filter((n) => n.type !== 'text' || n.text.length > 0).slice(0, 500);
+}
+
+function tidyBlocks(blocks) {
+  const result = [];
+  for (const b of blocks) {
+    if (b.type === 'paragraph' || b.type === 'heading') {
+      const content = tidyInline(b.content);
+      if (content.length) result.push({ ...b, content });
+    } else if (b.items) {
+      const items = b.items.map((inl) => tidyInline(inl)).filter((inl) => inl.length);
+      if (items.length) result.push({ ...b, items });
+    } else result.push(b);
+  }
+  return result;
 }
