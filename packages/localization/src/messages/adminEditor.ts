@@ -139,7 +139,8 @@ export const en = {
     slugHint: 'Letters, digits and single hyphens.',
     slugFromTitle: 'Use the title again',
     protect: 'Protect this pattern',
-    protectHint: 'Blocks screenshots, copying and sharing in the app (native, later phase).',
+    protectHint:
+      'The Android app blocks screenshots and copying while this pattern is open. In this version every pattern is protected.',
     language: 'Language and categories',
     articleLanguage: 'Pattern language',
     category: 'Category',
@@ -469,7 +470,8 @@ export const ar: Mirror<typeof en> = {
     slugHint: 'حروف وأرقام وشرطات مفردة.',
     slugFromTitle: 'استخدام العنوان مجدداً',
     protect: 'حماية هذا الباترون',
-    protectHint: 'يمنع لقطات الشاشة والنسخ والمشاركة في التطبيق (أصلي، مرحلة لاحقة).',
+    protectHint:
+      'يمنع تطبيق أندرويد لقطات الشاشة والنسخ أثناء قراءة هذا الباترون. في هذه النسخة جميع الباترونات محمية.',
     language: 'اللغة والتصنيفات',
     articleLanguage: 'لغة الباترون',
     category: 'التصنيف',
