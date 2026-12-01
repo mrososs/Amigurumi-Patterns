@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ImageOff } from '@lucide/vue';
+import { Spool } from '@lucide/vue';
 import { ref, watch } from 'vue';
 
 const props = withDefaults(
@@ -13,8 +13,10 @@ const props = withDefaults(
     srcset?: string;
     sizes?: string;
     eager?: boolean;
-    /** Second line of the placeholder, e.g. "Photo not available". The alt text is always shown. */
+    /** Extra screen-reader line for the placeholder, e.g. "Photo not available". Never shown visually. */
     missingLabel?: string;
+    /** Draw the yarn glyph on the placeholder. Off for background textures, which should only tint. */
+    glyph?: boolean;
   }>(),
   {
     ratio: '4 / 5',
@@ -23,6 +25,7 @@ const props = withDefaults(
     sizes: undefined,
     eager: false,
     missingLabel: undefined,
+    glyph: true,
   },
 );
 
@@ -56,8 +59,19 @@ function onError(): void {
       decoding="async"
       @error="onError"
     />
-    <div v-else class="ag-photo__missing" role="img" :aria-label="alt">
-      <ImageOff :size="20" :stroke-width="1.75" aria-hidden="true" />
+    <!--
+      A quiet brand tile (soft tint, knit-stitch lattice, one yarn spool), never a "broken image" symbol. The alt
+      text and the note stay in the DOM for screen readers; they are visually hidden. An empty alt means the image
+      is decorative (the name is shown next to it), so the tile is hidden from assistive tech altogether.
+    -->
+    <div
+      v-else
+      class="ag-photo__missing"
+      :role="alt ? 'img' : undefined"
+      :aria-label="alt || undefined"
+      :aria-hidden="alt ? undefined : 'true'"
+    >
+      <Spool v-if="glyph" class="ag-photo__glyph" :stroke-width="1.5" aria-hidden="true" />
       <span class="ag-photo__label">{{ alt }}</span>
       <span v-if="missingLabel" class="ag-photo__note">{{ missingLabel }}</span>
     </div>

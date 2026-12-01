@@ -20,8 +20,8 @@ const res = join(app, 'src/main/res');
 
 if (!existsSync(android)) throw new Error('Run `pnpm exec cap add android` in apps/mobile first.');
 
-const VERSION_NAME = process.env.AMG_VERSION_NAME ?? '0.9.1-demo';
-const VERSION_CODE = process.env.AMG_VERSION_CODE ?? '2';
+const VERSION_NAME = process.env.AMG_VERSION_NAME ?? '0.9.3-demo';
+const VERSION_CODE = process.env.AMG_VERSION_CODE ?? '4';
 
 function edit(file, transform) {
   const before = readFileSync(file, 'utf8');
@@ -122,6 +122,23 @@ edit(join(res, 'values/styles.xml'), (s) => {
     </style>`,
   );
 });
+
+// ── Display cutout: content may use the short edges of a notch / punch-hole phone; env(safe-area-inset-top) then ───────
+// carries the cutout height, so the app (theme/ionic.css) keeps its content clear of it. Attribute exists from API 28.
+mkdirSync(join(res, 'values-v28'), { recursive: true });
+writeFileSync(
+  join(res, 'values-v28/styles.xml'),
+  `<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="AppTheme.NoActionBar" parent="Theme.AppCompat.DayNight.NoActionBar">
+        <item name="windowActionBar">false</item>
+        <item name="windowNoTitle">true</item>
+        <item name="android:background">@null</item>
+        <item name="android:windowLayoutInDisplayCutoutMode">shortEdges</item>
+    </style>
+</resources>
+`,
+);
 
 // ── Icons and splash images (System.Drawing; Windows) ───────────────────────
 const brand = join(repo, 'assets-private/brand');

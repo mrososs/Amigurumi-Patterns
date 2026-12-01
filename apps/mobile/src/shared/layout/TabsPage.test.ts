@@ -76,23 +76,28 @@ describe('bottom navigation: five tabs', () => {
     expect(html.match(/mb-tab__label/gu)).toHaveLength(5);
   });
 
-  it('lets labels wrap and shrink to fit five tabs at 360px, and keeps the safe-area spacing', () => {
+  it('keeps the bar compact: an explicit height of the content area plus ONE inset, labels capped at two lines', () => {
     const source = readFileSync(`${import.meta.dirname}/TabsPage.vue`, 'utf8');
     const css = source.slice(source.indexOf('<style'));
     const rule = (selector: string): string => {
       const start = css.indexOf(`${selector} {`);
       return start < 0 ? '' : css.slice(start, css.indexOf('}', start));
     };
-    expect(rule('.mb-tab__label')).toContain('white-space: normal');
+    // labels: wrap between words only, at most two lines, never an ellipsis or a cut inside a word
+    expect(rule('.mb-tab__label')).toContain('-webkit-line-clamp: 2');
+    expect(rule('.mb-tab__label')).toContain('word-break: keep-all');
     expect(css).not.toContain('ellipsis');
     expect(rule('ion-tab-bar.ag-tabbar ion-tab-button')).toContain('min-inline-size: 0');
     expect(css).toContain('@media (max-width: 380px)');
-    // the gesture-bar spacing is unchanged: 8px plus the bottom inset, and the bar is at least 72px plus the inset
-    expect(rule('ion-tab-bar.ag-tabbar')).toContain(
-      'padding: 4px 2px calc(8px + var(--ag-safe-bottom))',
-    );
-    expect(rule('ion-tab-bar.ag-tabbar')).toContain(
-      'min-block-size: calc(var(--ag-bottom-nav) + var(--ag-safe-bottom))',
-    );
+    // the bar: Ionic forces content-box, so the explicit height is the nav height minus the 1px border, plus ONE inset as
+    // padding. Never "auto", never a min-height that already includes the inset (that counted the inset twice).
+    const bar = rule('ion-tab-bar.ag-tabbar');
+    expect(bar).toContain('block-size: calc(var(--ag-bottom-nav) - 1px)');
+    expect(bar).toContain('padding-block-end: var(--ag-safe-bottom)');
+    expect(bar).not.toContain('min-block-size: calc');
+    expect(bar).not.toContain('block-size: auto');
+    expect(bar).not.toContain('--ag-bottom-nav) +'); // nav + inset as a height is exactly the double count
+    // every tab button fills the bar content, so five of them cannot add up to more than the bar
+    expect(rule('ion-tab-bar.ag-tabbar ion-tab-button')).toContain('block-size: 100%');
   });
 });

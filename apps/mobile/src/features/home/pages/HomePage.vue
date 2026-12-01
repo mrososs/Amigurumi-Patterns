@@ -60,6 +60,7 @@ const homeAd = computed(() => forSlot('home-between-sections'));
             :key="category.id"
             :category="category"
             :cover="index.coverOf(category.id)"
+            @cover-failed="index.reportBroken"
           />
         </nav>
 

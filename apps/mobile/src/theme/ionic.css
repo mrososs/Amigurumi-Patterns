@@ -13,7 +13,9 @@
   --ion-tab-bar-background: var(--ag-surf);
   --ion-tab-bar-color: var(--ag-mut);
   --ion-tab-bar-color-selected: var(--ag-pri-d);
-  --ion-safe-area-top: var(--ag-safe-top);
+  /* Pages already sit below the status bar (see SAFE AREAS below), so Ionic components INSIDE a page must not add the
+     top inset a second time. Overlays are outside that box and get the real value. */
+  --ion-safe-area-top: 0px;
   --ion-safe-area-bottom: var(--ag-safe-bottom);
 }
 
@@ -35,18 +37,58 @@ body {
 
 ion-content {
   --background: var(--ag-bg);
+  /* the end of every scrolling page clears the bottom bar: the real inset outside the tabs, 0 inside them (the tab bar has
+     already taken it). Pages do NOT add --ag-safe-bottom to their own content padding. */
+  --padding-bottom: var(--ag-safe-bottom);
 }
 
-ion-tab-bar.ag-tabbar {
-  --border: 1px solid var(--ag-line);
-  min-block-size: var(--ag-bottom-nav);
-  padding-block-end: var(--ag-safe-bottom);
+/*
+ * SAFE AREAS: one place, applied once.
+ *
+ * On Android (target SDK 35+) the WebView draws edge to edge. Capacitor SystemBars (insetsHandling "native") either pads
+ * the WebView itself (old WebView, env() = 0) or reports the real insets through env(safe-area-inset-*) (WebView 140+,
+ * viewport-fit=cover). Both are covered here, never both at once:
+ *  - TOP / LEFT / RIGHT: the root router outlet, which holds every page, starts below the status bar and the display
+ *    cutout. Pages and their headers need no top padding of their own (and must not add one).
+ *  - BOTTOM: the tab bar adds the inset inside itself (its background reaches the screen edge). Pages inside the tabs sit
+ *    above the bar, so they see 0 (below); pages outside the tabs (reader, settings...) keep the real value for their
+ *    own bottom padding.
+ * env() values are physical, so left/right are physical on purpose.
+ */
+ion-app {
+  background: var(--ag-bg);
 }
-ion-tab-bar.ag-tabbar ion-tab-button {
-  --padding-top: 8px;
-  min-block-size: var(--ag-target);
-  font-family: var(--ag-font-ui);
-  font-weight: 700;
+ion-app > ion-router-outlet {
+  top: var(--ag-safe-top);
+  left: var(--ag-safe-left);
+  right: var(--ag-safe-right);
+}
+ion-tabs ion-router-outlet {
+  --ag-safe-bottom: 0px;
+}
+/*
+ * Pages OUTSIDE the tabs (reader, category, settings...) scroll to the bottom edge of the screen, and with edge-to-edge
+ * drawing the navigation buttons (or the gesture handle) would sit on top of the scrolling content. A strip as high as the
+ * system inset, in the page background, closes that zone. Pages inside the tabs have the tab bar there instead.
+ * Found on a real phone (Android 16, WebView 157): photographs scrolled under the three buttons.
+ */
+ion-app > ion-router-outlet > .ion-page:not(:has(ion-tabs))::after {
+  content: '';
+  position: absolute;
+  inset-inline: 0;
+  inset-block-end: 0;
+  block-size: var(--ag-safe-bottom);
+  background: var(--ag-bg);
+  z-index: 1;
+  pointer-events: none;
+}
+ion-modal,
+ion-popover,
+ion-alert,
+ion-action-sheet,
+ion-loading,
+ion-toast {
+  --ion-safe-area-top: var(--ag-safe-top);
 }
 
 /* Visible keyboard focus everywhere (accessibility state from the design system). */

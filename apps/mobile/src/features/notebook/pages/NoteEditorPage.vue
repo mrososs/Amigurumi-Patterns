@@ -295,7 +295,7 @@ function cancel(): void {
   gap: var(--ag-space-4);
   max-inline-size: var(--ag-reader-column);
   margin-inline: auto;
-  padding: var(--ag-space-2) var(--ag-page-margin) calc(var(--ag-space-10) + var(--ag-safe-bottom));
+  padding: var(--ag-space-2) var(--ag-page-margin) var(--ag-space-10);
   font-family: var(--ag-font-ui);
 }
 .nb-editor__loading,

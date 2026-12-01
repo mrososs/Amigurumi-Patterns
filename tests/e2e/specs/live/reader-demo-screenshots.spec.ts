@@ -65,7 +65,14 @@ async function visibleImagesLoaded(page: Page, where: string): Promise<void> {
         page.evaluate(() => {
           const inView = (el: Element) => {
             const r = el.getBoundingClientRect();
-            return r.bottom > 0 && r.top < innerHeight && r.width > 8 && r.height > 8;
+            return (
+              r.bottom > 0 &&
+              r.top < innerHeight &&
+              r.right > 0 &&
+              r.left < innerWidth &&
+              r.width > 8 &&
+              r.height > 8
+            );
           };
           const imgs = [...document.querySelectorAll('img')].filter(inView);
           const broken = imgs.filter((i) => !i.complete || i.naturalWidth === 0);

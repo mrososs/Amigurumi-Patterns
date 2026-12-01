@@ -1,7 +1,11 @@
 import type { Mirror, MessageTree } from '../types.ts';
 
 export const en = {
-  app: { name: 'Amigurumi Patterns', tagline: 'Crochet patterns you can read like a story' },
+  app: {
+    name: 'Amigurumi Patterns',
+    tagline: 'Crochet patterns you can read like a story',
+    pressBackAgain: 'Press back again to exit',
+  },
   actions: {
     save: 'Save',
     cancel: 'Cancel',
@@ -75,7 +79,11 @@ export const en = {
 } satisfies MessageTree;
 
 export const ar: Mirror<typeof en> = {
-  app: { name: 'باترونات أميجورومي', tagline: 'باترونات كروشيه تُقرأ كالقصة' },
+  app: {
+    name: 'باترونات أميجورومي',
+    tagline: 'باترونات كروشيه تُقرأ كالقصة',
+    pressBackAgain: 'اضغط مرة أخرى للخروج من التطبيق',
+  },
   actions: {
     save: 'حفظ',
     cancel: 'إلغاء',

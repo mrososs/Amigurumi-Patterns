@@ -36,7 +36,7 @@ onBeforeUnmount(() => {
     <ion-content :scroll-y="false">
       <button type="button" class="mb-splash" :aria-label="t('app.name')" @click="proceed">
         <span class="mb-splash__texture" aria-hidden="true">
-          <AssetImage :asset="assets.photos.texture" ratio="auto" decorative />
+          <AssetImage :asset="assets.photos.texture" ratio="auto" decorative texture />
         </span>
         <span class="mb-splash__fade" aria-hidden="true" />
         <span class="mb-splash__center">

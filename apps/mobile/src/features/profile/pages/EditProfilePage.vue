@@ -134,7 +134,7 @@ const avatar = useAvatar();
   inset-block-end: 0;
   margin-block-start: auto;
   margin-inline: calc(-1 * var(--ag-page-margin));
-  padding: 16px var(--ag-page-margin) calc(24px + var(--ag-safe-bottom));
+  padding: 16px var(--ag-page-margin) 24px;
   border-block-start: 1px solid var(--ag-line);
   background: var(--ag-bg);
 }

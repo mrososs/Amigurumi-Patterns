@@ -14,7 +14,7 @@ export function useHomeFeed() {
   const signedIn = computed(() => session.isSignedIn);
 
   const feed = useApiQuery('getHomeFeed', () => ({ query: { locale: locale.value } }));
-  const index = useCategoryIndex();
+  const index = useCategoryIndex({ deriveCovers: true });
 
   const progress = useApiQuery(
     'listProgress',

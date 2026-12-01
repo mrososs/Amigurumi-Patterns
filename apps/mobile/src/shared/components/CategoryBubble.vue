@@ -7,6 +7,8 @@ import { useLocale } from './useLocale.ts';
 
 /** Round 56px category shortcut for the home screen. */
 const props = defineProps<{ category: Category; cover: MediaRef | null }>();
+/** The cover picture could not be loaded; the parent may offer another one. */
+const emit = defineEmits<{ coverFailed: [mediaId: string] }>();
 const { locale } = useLocale();
 
 const name = computed(() => props.category.name[locale.value]);
@@ -16,7 +18,14 @@ const image = computed(() => coverProps(props.cover, locale.value, name.value));
 <template>
   <router-link :to="`/category/${category.id}`" class="mb-bubble">
     <span class="mb-bubble__image">
-      <PhotoImage :src="image.src" :srcset="image.srcset" sizes="56px" alt="" ratio="1 / 1" />
+      <PhotoImage
+        :src="image.src"
+        :srcset="image.srcset"
+        sizes="56px"
+        alt=""
+        ratio="1 / 1"
+        @fail="cover && emit('coverFailed', cover.id)"
+      />
     </span>
     <span class="mb-bubble__name">{{ name }}</span>
   </router-link>

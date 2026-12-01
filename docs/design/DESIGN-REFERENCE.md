@@ -72,7 +72,7 @@ reader size is user-adjustable 15–26px and line height scales with it.
 - Spacing (4px rhythm): 4, 8, 12, 16, 20, 24, 32, 40, 48. Radii: sm 8, md 12, lg 16, xl 24, pill full.
 - Elevation: e0 none · e1 `0 1px 3px rgba(43,31,30,.12)` · e2 `0 6px 18px rgba(43,31,30,.14)` · e3 `0 18px 44px rgba(43,31,30,.22)`.
 - Breakpoints: phone 360–430 (4 col, 20px margin, 12px gutter) · ≥600 reader column max 640 · ≥768 tablet (8 col, 32px margin) · ≥1180 dashboard (12 col, 248px sidebar).
-- Touch targets 48px (8px spacing), icon 22px / stroke 1.75 (16 inline, 20 nav). Bottom nav 72px + inset; mini player 64px above nav. Safe areas: status 24, gesture 16–34.
+- Touch targets 48px (8px spacing), icon 22px / stroke 1.75 (16 inline, 20 nav). Bottom nav 64px content + one system inset (explicit height, 60-72dp target); mini player 64px above nav. Safe areas: status 24, gesture 16–34.
 - Reader: column max 640, 20px side padding, progress bar 3px. Ads reserve fixed height (no layout shift).
 - Images: WebP, 3 sizes (480/960/1440), lazy-load, alt text required in the editor.
 

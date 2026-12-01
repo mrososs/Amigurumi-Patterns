@@ -7,6 +7,8 @@ import { useLocale } from './useLocale.ts';
 
 /** Category card for the Explore grid: photograph, name and pattern count on a dark scrim. */
 const props = defineProps<{ category: Category; cover: MediaRef | null }>();
+/** The cover picture could not be loaded; the parent may offer another one. */
+const emit = defineEmits<{ coverFailed: [mediaId: string] }>();
 const { t, n, locale } = useLocale();
 
 const name = computed(() => props.category.name[locale.value]);
@@ -28,6 +30,7 @@ const image = computed(() => coverProps(props.cover, locale.value, name.value));
       alt=""
       ratio="auto"
       position="50% 40%"
+      @fail="cover && emit('coverFailed', cover.id)"
     />
     <span class="mb-tile__scrim" aria-hidden="true" />
     <span class="mb-tile__name" aria-hidden="true">{{ name }}</span>

@@ -333,36 +333,49 @@ span.ag-chip {
   block-size: 100%;
   object-fit: cover;
 }
+/* No photograph (none yet, or it failed to load): a soft brand tile with a knit-stitch lattice and one low-contrast
+   yarn spool. It must read as "intentionally plain", never as a broken image, in the light, dark and sepia themes.
+   The alt text and the note stay for screen readers only. */
 .ag-photo__missing {
   position: absolute;
   inset: 0;
-  display: grid;
-  place-content: center;
-  justify-items: center;
-  gap: var(--ag-space-1);
-  padding: var(--ag-space-2);
-  background: repeating-linear-gradient(135deg, var(--ag-sunk) 0 10px, var(--ag-line) 10px 11px);
-  color: var(--ag-mut);
-  font-family: var(--ag-font-ui);
-  font-size: var(--ag-caption-size);
-  line-height: var(--ag-caption-lh);
-  text-align: center;
+  display: flex;
+  align-items: center;
+  justify-content: center;
   overflow: hidden;
+  background-color: var(--ag-soft);
+  background-image:
+    radial-gradient(circle at 50% 50%, var(--ag-soft) 0 24%, transparent 64%),
+    repeating-linear-gradient(
+      60deg,
+      color-mix(in srgb, var(--ag-pri-d) 11%, transparent) 0 2px,
+      transparent 2px 9px
+    ),
+    repeating-linear-gradient(
+      -60deg,
+      color-mix(in srgb, var(--ag-pri-d) 11%, transparent) 0 2px,
+      transparent 2px 9px
+    );
+  color: color-mix(in srgb, var(--ag-pri-d) 58%, var(--ag-soft));
 }
-.ag-photo__label {
-  display: -webkit-box;
-  max-inline-size: 100%;
-  padding: 2px var(--ag-space-2);
-  border-radius: var(--ag-radius-sm);
-  background: var(--ag-surf);
-  color: var(--ag-ink2);
-  font-weight: 600;
-  overflow: hidden;
-  -webkit-line-clamp: 3;
-  -webkit-box-orient: vertical;
+.ag-photo__glyph {
+  flex: none;
+  inline-size: 36%;
+  max-inline-size: 40px;
+  block-size: auto;
+  aspect-ratio: 1;
 }
+.ag-photo__label,
 .ag-photo__note {
-  font-size: 11px;
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  margin: -1px;
+  padding: 0;
+  border: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }
 
 /* ── State panel (empty, offline, error, success) ───────────────────── */

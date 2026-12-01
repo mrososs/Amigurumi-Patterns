@@ -86,6 +86,14 @@ test('demo screenshots: the populated dashboard with real content', async ({ pag
   };
 
   const pattern = await richestPattern(locale);
+  // the dashboard keeps its language in local storage and ignores the browser language: set it for this run
+  await page.addInitScript((value) => {
+    try {
+      localStorage.setItem('amg-admin:locale', value);
+    } catch {
+      // storage unavailable: the dashboard stays in its default language
+    }
+  }, locale);
 
   await page.goto('/login');
   await settle(page);
@@ -97,7 +105,20 @@ test('demo screenshots: the populated dashboard with real content', async ({ pag
   await capture('overview');
 
   await go('/patterns');
+  // 35 patterns, newest first, over several pages: search for the showcase pattern so it is on screen
+  await page
+    .getByRole('searchbox')
+    .or(page.locator('input[type="search"]'))
+    .first()
+    .fill(pattern.title.slice(0, 12));
   await expect(page.getByText(pattern.title.slice(0, 12)).first()).toBeVisible({ timeout: 30_000 });
+  // the screenshot shows the real catalogue: search cleared, "Published" tab (archived test patterns stay out of it)
+  await page.getByRole('searchbox').first().fill('');
+  await page
+    .locator('.adm-tab')
+    .filter({ hasText: /^(Published|منشور)/u })
+    .click();
+  await settle(page);
   await visibleImagesLoaded(page, 'patterns list');
   await capture('patterns');
 

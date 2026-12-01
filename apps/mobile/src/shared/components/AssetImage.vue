@@ -11,8 +11,10 @@ withDefaults(
     contain?: boolean;
     /** Purely decorative images get an empty alternative text. */
     decorative?: boolean;
+    /** A background texture: when the file is missing it only tints, without the yarn glyph. */
+    texture?: boolean;
   }>(),
-  { ratio: '1 / 1', contain: false, decorative: false },
+  { ratio: '1 / 1', contain: false, decorative: false, texture: false },
 );
 
 const { locale } = useLocale();
@@ -25,6 +27,7 @@ const { locale } = useLocale();
       :alt="decorative ? '' : asset.alt[locale]"
       :ratio="ratio"
       :position="asset.focus"
+      :glyph="!texture"
     />
   </div>
 </template>

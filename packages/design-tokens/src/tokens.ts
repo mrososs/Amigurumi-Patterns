@@ -230,7 +230,7 @@ export const layout = {
   gutter: 12,
   readerColumn: 640,
   readerProgress: 3,
-  bottomNav: 72,
+  bottomNav: 64,
   miniPlayer: 64,
   sidebar: 248,
   safeArea: { status: 24, gestureMin: 16, gestureMax: 34 },

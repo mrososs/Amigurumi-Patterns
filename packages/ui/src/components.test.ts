@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { mount } from '@vue/test-utils';
 import { describe, expect, it } from 'vitest';
 import {
@@ -16,6 +18,8 @@ import {
   PhotoImage,
   StatePanel,
 } from './index.ts';
+
+const uiCss = readFileSync(resolve(process.cwd(), 'src/ui.css'), 'utf8');
 
 describe('AgButton', () => {
   it('maps variant and size to classes and keeps data-state for forced states', () => {
@@ -279,5 +283,49 @@ describe('StatePanel and PhotoImage additions', () => {
     expect(fallback.attributes('aria-label')).toBe('Bunny');
     expect(fallback.text()).toContain('Bunny');
     expect(fallback.text()).toContain('Photo not available');
+  });
+
+  it('the placeholder is a quiet brand tile: a yarn glyph, never an "image off" symbol', () => {
+    const wrapper = mount(PhotoImage, { props: { src: null, alt: 'Bunny', missingLabel: 'N/A' } });
+    const missing = wrapper.get('.ag-photo__missing');
+    expect(missing.find('img').exists()).toBe(false);
+    expect(missing.html()).not.toMatch(/image-off|lucide-image/i);
+    const glyph = missing.get('svg.ag-photo__glyph');
+    expect(glyph.attributes('aria-hidden')).toBe('true');
+    expect(glyph.classes().join(' ')).toMatch(/spool/);
+  });
+
+  it('background textures can drop the glyph and only tint', () => {
+    const wrapper = mount(PhotoImage, { props: { src: null, alt: '', glyph: false } });
+    expect(wrapper.find('.ag-photo__missing').exists()).toBe(true);
+    expect(wrapper.find('svg').exists()).toBe(false);
+  });
+
+  it('keeps the labels for screen readers but hides them visually', () => {
+    const css = uiCss.slice(uiCss.indexOf('.ag-photo__missing {'));
+    const hidden = /\.ag-photo__label,\s*\.ag-photo__note\s*\{([^}]*)\}/.exec(css)?.[1] ?? '';
+    expect(hidden).toContain('clip-path: inset(50%)');
+    expect(hidden).toContain('position: absolute');
+    // soft brand tint from the tokens, in every theme; no hard-coded colours
+    const tile = /\.ag-photo__missing\s*\{([^}]*)\}/.exec(css)?.[1] ?? '';
+    expect(tile).toContain('var(--ag-soft)');
+    expect(tile).not.toMatch(/#[0-9a-f]{3,8}\b/i);
+  });
+
+  it('a decorative placeholder (empty alt) is hidden from assistive tech, a named one is an image', () => {
+    const decorative = mount(PhotoImage, { props: { src: null, alt: '' } });
+    expect(decorative.get('.ag-photo__missing').attributes('aria-hidden')).toBe('true');
+    expect(decorative.find('[role="img"]').exists()).toBe(false);
+    const named = mount(PhotoImage, { props: { src: null, alt: 'Bunny' } });
+    expect(named.get('.ag-photo__missing').attributes('role')).toBe('img');
+    expect(named.get('.ag-photo__missing').attributes('aria-hidden')).toBeUndefined();
+  });
+
+  it('shows the picture again when a new source arrives after a failure', async () => {
+    const wrapper = mount(PhotoImage, { props: { src: '/a.jpg', alt: 'A' } });
+    await wrapper.get('img').trigger('error');
+    expect(wrapper.find('img').exists()).toBe(false);
+    await wrapper.setProps({ src: '/b.jpg' });
+    expect(wrapper.get('img').attributes('src')).toBe('/b.jpg');
   });
 });
