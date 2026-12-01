@@ -229,7 +229,9 @@ describe('notebook: reminders reuse the existing system', () => {
   });
 
   it('clients cannot set the link through the reminder input', () => {
-    const { id: _id, createdAt: _createdAt, ...input } = reminder;
+    const input = Object.fromEntries(
+      Object.entries(reminder).filter(([key]) => key !== 'id' && key !== 'createdAt'),
+    );
     expect(ReminderInputSchema.safeParse(input).success).toBe(true);
     expect(ReminderInputSchema.safeParse({ ...input, notebookNoteId: ID }).success).toBe(false);
   });
