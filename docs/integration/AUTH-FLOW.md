@@ -25,7 +25,7 @@ logout ──► POST /auth/logout {refreshToken} ──► session revoked; cle
 - **Refresh rotation with reuse detection.** Each refresh token is single use and belongs to a _family_. Presenting an already-used token revokes the whole family (the device must sign in again).
 - **JWT claims:** `sub` (user id), `sid` (session id), `iat`, `exp`, `aud=amigurumi-app`, `iss`. No email or role in the token. Signing key is a Worker secret (`JWT_SIGNING_KEY`). Algorithm: EdDSA or HS256, Track B decides, documented in an ADR.
 - **Concurrent refresh.** The client serialises refreshes (single in-flight promise) so two parallel 401s do not trigger a reuse alarm.
-- **Never** store tokens in `localStorage`, `sessionStorage`, IndexedDB or the Pinia persisted state. Until the native plugin exists the app keeps tokens in memory only and the user signs in again on restart. The mock adapter does the same.
+- **Never** store tokens in `localStorage`, `sessionStorage`, IndexedDB or the Pinia persisted state. On Android the refresh token (never the access token) is kept in the Android Keystore through the `SecureSession` plugin, so the session is restored when the app is reopened (see `docs/development/NATIVE-SECURE-SESSION.md`; written and unit-tested, **not yet run on a device**). Everywhere else (browser, mock adapter, or if the Keystore is unavailable) tokens stay in memory only and the reader signs in again on restart.
 - **Passwords:** `min 10` characters, `max 128`; hashed with a memory-hard KDF (Argon2id or scrypt via WASM; PBKDF2-SHA256 ≥ 600 000 iterations is the floor if CPU limits force it), per-user random salt, constant-time compare. Never logged.
 - **Forgot password:** always answers `200` (no account enumeration). The emailed token is single use, hashed at rest, expires in 30 minutes, and resetting revokes every session.
 - **Account deletion:** `DELETE /me` removes the user and every private record (notes, highlights, progress, favourites, reminders, devices) in one transaction.
@@ -66,3 +66,14 @@ POST /admin/auth/logout ──► cookie cleared, session revoked
 ## Mock mode
 
 The mock adapter issues fake tokens (`mock.*`), keeps them in memory, and enforces the same status codes (`401` after logout, `404` for foreign ids) so UI error paths are exercised without a backend. Mock credentials are listed in the frontend README and never work against a real API.
+
+## Update 2 additions
+
+- **Email verification.** The email contains an **app deep link** (`<APP_BASE_URL>/verify-email?token=…`). The app extracts the token and calls `POST /auth/verify-email`.
+  `POST /me/email-verification` re-sends it (rate limited). `User.emailVerifiedAt` is the **actual verification time**, stored when the address is verified (not derived).
+  Verification is encouraged but not required to read.
+- **Administrator password change.** `POST /admin/auth/change-password` (current + new, 10–128 characters, must differ). Other sessions of that administrator are revoked; the current one stays.
+- **Reader avatar.** `PUT /me/avatar` (raw image ≤ 2 MB), `GET /me/avatar` (private, bearer only), `DELETE /me/avatar`. `User.avatarMediaId` is non-null while an avatar exists.
+  Avatars are never served to other readers or through `getMedia`; they are removed with the account.
+- **Concurrent refresh.** See API-CONTRACT.md: the loser of a race gets `409` without losing the session.
+- **Password storage** now uses a server-side secret (pepper) in addition to the per-user salt (see ENVIRONMENT-VARIABLES.md).

@@ -1,0 +1,22 @@
+// Amigurumi admin dashboard front door (same-origin proxy). Staging template.
+//
+// ACCOUNT ISOLATION: deploy only into the dedicated "Amigurumi Patterns" account (id pinned below). The dashboard's own
+// origin (this Worker's URL) must be listed in the API's ADMIN_ALLOWED_ORIGINS, otherwise the API refuses its mutations.
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "amigurumi-admin-staging",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-11-01",
+  "account_id": "4a9ca95c0eee5068eccc796c838997ad",
+  "workers_dev": true,
+  "assets": {
+    // Build output of apps/admin (pnpm --filter @amigurumi/admin build); the SPA fallback serves index.html for deep links.
+    "directory": "../../../apps/admin/dist",
+    "binding": "ASSETS",
+    "not_found_handling": "single-page-application",
+    // Everything under /api/ goes to the Worker first; static files are served without invoking it.
+    "run_worker_first": ["/api/*"],
+  },
+  "services": [{ "binding": "API", "service": "amigurumi-api-staging" }],
+  "observability": { "enabled": true, "head_sampling_rate": 0.1 },
+}

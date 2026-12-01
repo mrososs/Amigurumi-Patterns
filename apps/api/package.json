@@ -1,11 +1,37 @@
 {
   "name": "@amigurumi/api",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "Cloudflare Workers API (Track B).",
+  "description": "Cloudflare Workers API (Hono, D1, Drizzle, Better Auth, R2). Owner: Track B.",
   "scripts": {
-    "dev": "node ../../scripts/not-implemented.mjs api feat/cloudflare-backend",
-    "typecheck": "tsc -p tsconfig.json"
+    "dev": "wrangler dev --local --port 8787",
+    "typecheck": "tsc -p tsconfig.json",
+    "test": "vitest run",
+    "db:migrate:local": "wrangler d1 migrations apply DB --local",
+    "db:seed:local": "tsx scripts/seed-local.ts",
+    "cf-typegen": "wrangler types",
+    "check:deploy": "node scripts/deploy-guard.mjs staging",
+    "deploy:staging": "node scripts/deploy-guard.mjs staging && wrangler deploy --env staging",
+    "smoke:staging": "node scripts/smoke-staging.mjs https://amigurumi-api-staging.amigurumi-patterns.workers.dev",
+    "admin:bootstrap": "tsx scripts/admin-bootstrap.ts",
+    "backup:drill": "node scripts/backup-drill.mjs",
+    "release:staging": "node scripts/release-staging.mjs"
+  },
+  "dependencies": {
+    "@amigurumi/article-schema": "workspace:*",
+    "@amigurumi/contracts": "workspace:*",
+    "@amigurumi/database": "workspace:*",
+    "better-auth": "^1.7.29",
+    "drizzle-orm": "^0.45.4",
+    "hono": "^4.13.23",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@cloudflare/vitest-plugin": "^1.10.1",
+    "@cloudflare/workers-types": "^5.20261129.1",
+    "node-html-parser": "^9.0.7",
+    "vitest": "^5.1.2",
+    "wrangler": "^4.169.1"
   }
 }

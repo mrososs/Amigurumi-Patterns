@@ -7,3 +7,4 @@ docs/integration/openapi.yaml
 assets-private
 playwright-report
 test-results
+packages/design-tokens/src/tokens.css

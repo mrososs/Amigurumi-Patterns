@@ -1,0 +1,20 @@
+{
+  "name": "@amigurumi/article-renderer",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./article.css": "./src/article.css"
+  },
+  "scripts": {
+    "typecheck": "vue-tsc -p tsconfig.json --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@amigurumi/article-schema": "workspace:*",
+    "@amigurumi/contracts": "workspace:*",
+    "@amigurumi/design-tokens": "workspace:*",
+    "vue": "^3.5.46"
+  }
+}

@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { IdSchema, LocalizedTextSchema, SlugSchema, named } from './common.ts';
+import { MediaRefSchema } from './media.ts';
 
 export const CategorySchema = named(
   'Category',
@@ -9,6 +10,8 @@ export const CategorySchema = named(
     name: LocalizedTextSchema,
     description: z.strictObject({ ar: z.string().max(400), en: z.string().max(400) }).nullable(),
     coverMediaId: IdSchema.nullable(),
+    /** Resolved cover for tiles. Absent on older servers. */
+    cover: MediaRefSchema.nullable().optional(),
     sortOrder: z.number().int().min(0),
     /** Published patterns only. */
     patternCount: z.number().int().min(0),

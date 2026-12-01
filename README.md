@@ -45,3 +45,16 @@ Ports: mobile 8100 · admin 4200 · api 8787 · design system 6006. Details: [`d
 ## Assets
 
 Client photographs are **not** in this public repository; see [`docs/design/ASSETS.md`](docs/design/ASSETS.md) and ADR-0006.
+
+## Frontend track (`feat/frontend-foundation`)
+
+Mobile app, admin dashboard, article editor, design-system showcase and a mock API are implemented and run without a backend:
+
+```powershell
+pnpm dev:mobile   # http://localhost:8100
+pnpm dev:admin    # http://localhost:4200
+pnpm dev:design   # http://localhost:6006
+```
+
+What is working, what is simulated and what is untested: [`docs/development/FRONTEND-PROGRESS.md`](docs/development/FRONTEND-PROGRESS.md).
+Contract changes proposed to the backend session: [`docs/integration/CONTRACT-PROPOSALS.md`](docs/integration/CONTRACT-PROPOSALS.md).

@@ -92,7 +92,8 @@ export const UpdateProfileRequestSchema = named(
   z.strictObject({
     displayName: z.string().min(1).max(80).optional(),
     locale: LocaleSchema.optional(),
-    avatarMediaId: IdSchema.nullable().optional(),
+    /** Only `null` (remove the avatar) is accepted here. Upload a new one with `PUT /me/avatar`. */
+    avatarMediaId: z.null().optional(),
   }),
 );
 export const AdminLoginRequestSchema = named(
@@ -129,3 +130,23 @@ export const AdminSessionResponseSchema = named(
   z.strictObject({ admin: AdminUserSchema, session: SessionSchema }),
 );
 export type AdminSessionResponse = z.infer<typeof AdminSessionResponseSchema>;
+
+/** Email verification link target: the app receives the emailed deep link and posts the token. */
+export const VerifyEmailRequestSchema = named(
+  'VerifyEmailRequest',
+  z.strictObject({ token: z.string().min(20).max(512) }),
+);
+
+/** Any signed-in administrator changes their own password. Other sessions of that administrator are revoked. */
+export const ChangePasswordRequestSchema = named(
+  'ChangePasswordRequest',
+  z
+    .strictObject({
+      currentPassword: z.string().min(1).max(128),
+      newPassword: PasswordSchema,
+    })
+    .refine((v) => v.currentPassword !== v.newPassword, {
+      path: ['newPassword'],
+      error: 'The new password must differ from the current one',
+    }),
+);

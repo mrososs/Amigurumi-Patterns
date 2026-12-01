@@ -43,3 +43,24 @@ Thumbs.db
 .idea/
 .vscode/*
 !.vscode/extensions.json
+
+# Playwright outputs
+tests/e2e/test-results/
+tests/e2e/playwright-report/
+tests/e2e/screenshots/
+
+# Playwright live-mode outputs (may embed screenshots of client photographs)
+tests/e2e/test-results-live/
+tests/e2e/playwright-report-live/
+tests/e2e/live-results.json
+
+# local backups taken by release-staging (may contain password hashes)
+.backups/
+
+# imported client content is never committed
+.import-cache/
+.demo-credentials/
+
+# client demo delivery: the APK embeds client brand files and the screenshots show client photographs
+client-demo/*.apk
+client-demo/screenshots/

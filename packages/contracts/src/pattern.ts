@@ -19,12 +19,12 @@ export type PatternStatus = z.infer<typeof PatternStatusSchema>;
 
 export const DesignerSchema = z.strictObject({
   name: z.string().min(1).max(120),
-  url: z.url().nullable(),
+  url: z.url({ protocol: /^https?$/ }).nullable(),
 });
 
 export const SourceCreditSchema = z.strictObject({
   label: z.string().min(1).max(200),
-  url: z.url().nullable(),
+  url: z.url({ protocol: /^https?$/ }).nullable(),
 });
 
 /** Fields shared by every representation of a pattern. */
@@ -67,6 +67,8 @@ export const PatternDetailSchema = named(
     article: ArticleDocumentSchema,
     /** Keyed by media id. Every `image` block's mediaId is present here. */
     media: z.record(IdSchema, MediaRefSchema),
+    /** Whether the signed-in reader saved this pattern. Absent for anonymous callers or older servers. */
+    favorited: z.boolean().optional(),
   }),
 );
 export type PatternDetail = z.infer<typeof PatternDetailSchema>;

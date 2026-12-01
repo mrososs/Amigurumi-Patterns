@@ -1,5 +1,19 @@
 import { z } from 'zod';
 import { ArticleDocumentSchema } from './article.ts';
+import { ChangePasswordRequestSchema, VerifyEmailRequestSchema } from './auth.ts';
+import {
+  AppSettingsSchema,
+  SetFeaturedPatternsRequestSchema,
+  UpdateSettingsRequestSchema,
+} from './settings.ts';
+import {
+  CreateNotebookNoteRequestSchema,
+  NotebookListQuerySchema,
+  NotebookNotePageSchema,
+  NotebookNoteSchema,
+  NotebookSummarySchema,
+  UpdateNotebookNoteRequestSchema,
+} from './notebook.ts';
 import { ApiErrorSchema, IdSchema, OkSchema, PageQuerySchema, named } from './common.ts';
 import {
   AdminLoginRequestSchema,
@@ -90,6 +104,15 @@ export type HttpMethod = 'get' | 'post' | 'put' | 'patch' | 'delete';
 export type RouteAuth =
   { kind: 'public' } | { kind: 'user' } | { kind: 'admin'; roles: readonly AdminRole[] };
 
+/**
+ * A non-JSON request or response body (image bytes). Such operations are documented here and in openapi.yaml, but the
+ * Worker mounts them by hand instead of through the JSON router (no Zod body, response checked by tests).
+ */
+export interface RawBodySpec {
+  contentTypes: readonly string[];
+  description: string;
+}
+
 export interface RouteDef {
   operationId: string;
   method: HttpMethod;
@@ -102,6 +125,8 @@ export interface RouteDef {
   query?: z.ZodObject;
   /** Must be a schema registered with `named()`. */
   body?: z.ZodType;
+  /** Set for operations whose request and/or response is raw bytes. */
+  raw?: { request?: RawBodySpec; response?: RawBodySpec };
   /** Status code → named schema, or `null` for an empty body. */
   responses: Record<number, z.ZodType | null>;
 }
@@ -115,13 +140,20 @@ const analysts: RouteAuth = { kind: 'admin', roles: ['owner', 'analyst'] };
 
 const idParam = z.strictObject({ id: IdSchema });
 const patternIdParam = z.strictObject({ patternId: IdSchema });
-const ListResult = (id: string, schema: z.ZodType) =>
+/** Generic so the item type survives into the route table (consumers get real item types, not unknown). */
+const ListResult = <T extends z.ZodType>(id: string, schema: T) =>
   named(id, z.strictObject({ items: z.array(schema) }));
 const AdminList = ListResult('AdminUserList', AdminUserSchema);
 const SessionList = ListResult('SessionList', SessionSchema);
 const CategoryList = ListResult('CategoryList', CategorySchema);
 const TagList = ListResult('TagList', TagSchema);
 const AdPlacementList = ListResult('AdPlacementList', AdPlacementSchema);
+
+export type SessionList = z.infer<typeof SessionList>;
+export type AdminUserList = z.infer<typeof AdminList>;
+export type CategoryList = z.infer<typeof CategoryList>;
+export type TagList = z.infer<typeof TagList>;
+export type AdPlacementList = z.infer<typeof AdPlacementList>;
 const ValidationResult = named(
   'ValidateArticleResponse',
   z.strictObject({
@@ -203,7 +235,7 @@ export const routes = [
     summary: 'Rotate the refresh token and obtain a new access token',
     auth: pub,
     body: RefreshRequestSchema,
-    responses: { 200: AuthTokensSchema, 401: ApiErrorSchema },
+    responses: { 200: AuthTokensSchema, 401: ApiErrorSchema, 409: ApiErrorSchema },
   },
   {
     operationId: 'logout',
@@ -798,6 +830,17 @@ export const routes = [
     responses: { 200: MediaListSchema },
   },
   {
+    operationId: 'adminGetMedia',
+    method: 'get',
+    path: '/admin/media/{id}',
+    tag: 'Admin media',
+    summary:
+      'One finished media asset by id, for the editor licence check and the media library (unfinished uploads are 404)',
+    auth: anyAdmin,
+    params: idParam,
+    responses: { 200: MediaAssetSchema, 404: ApiErrorSchema },
+  },
+  {
     operationId: 'adminCreateMediaUpload',
     method: 'post',
     path: '/admin/media/uploads',
@@ -974,7 +1017,260 @@ export const routes = [
     body: AdPlacementInputSchema,
     responses: { 200: AdPlacementSchema },
   },
+
+  // ── Contract update 2 (backend proposals) ──────────────────────────────
+  {
+    operationId: 'verifyEmail',
+    method: 'post',
+    path: '/auth/verify-email',
+    tag: 'Auth',
+    summary: 'Verify an email address with the token from the emailed link',
+    auth: pub,
+    body: VerifyEmailRequestSchema,
+    responses: { 200: OkSchema, 400: ApiErrorSchema },
+  },
+  {
+    operationId: 'resendVerification',
+    method: 'post',
+    path: '/me/email-verification',
+    tag: 'Profile',
+    summary: 'Send a new verification email (rate limited; a no-op when already verified)',
+    auth: user,
+    responses: { 200: OkSchema },
+  },
+  {
+    operationId: 'uploadMyAvatar',
+    method: 'put',
+    path: '/me/avatar',
+    tag: 'Profile',
+    summary:
+      'Upload or replace the reader avatar (JPEG, PNG or WebP, up to 2 MB). Metadata is stripped',
+    auth: user,
+    raw: {
+      request: {
+        contentTypes: ['image/jpeg', 'image/png', 'image/webp'],
+        description: 'The image bytes',
+      },
+    },
+    responses: { 200: UserSchema, 413: ApiErrorSchema, 415: ApiErrorSchema, 422: ApiErrorSchema },
+  },
+  {
+    operationId: 'getMyAvatar',
+    method: 'get',
+    path: '/me/avatar',
+    tag: 'Profile',
+    summary: 'The reader’s own avatar bytes. Private: never served to anyone else',
+    auth: user,
+    raw: {
+      response: {
+        contentTypes: ['image/jpeg', 'image/png', 'image/webp'],
+        description: 'The image bytes',
+      },
+    },
+    responses: { 200: null, 404: ApiErrorSchema },
+  },
+  {
+    operationId: 'deleteMyAvatar',
+    method: 'delete',
+    path: '/me/avatar',
+    tag: 'Profile',
+    summary: 'Remove the avatar',
+    auth: user,
+    responses: { 200: UserSchema },
+  },
+  {
+    operationId: 'getMedia',
+    method: 'get',
+    path: '/media/{id}',
+    tag: 'Media',
+    summary:
+      'Image bytes. Public only while the asset is used by a published pattern or a category cover; supports ETag / If-None-Match (304). Administrators can also read unpublished assets',
+    auth: pub,
+    params: idParam,
+    raw: {
+      response: {
+        contentTypes: ['image/jpeg', 'image/png', 'image/webp'],
+        description: 'The image bytes',
+      },
+    },
+    responses: { 200: null, 304: null, 404: ApiErrorSchema },
+  },
+  {
+    operationId: 'adminUploadMediaContent',
+    method: 'put',
+    path: '/admin/media/uploads/{id}/content',
+    tag: 'Admin media',
+    summary:
+      'Send the image bytes to the one-time target returned by adminCreateMediaUpload. Authorised by the signed query, not by a cookie. Metadata (EXIF/GPS) is stripped before storage',
+    auth: pub,
+    params: idParam,
+    query: z.strictObject({
+      expires: z.coerce.number().int(),
+      signature: z.string().regex(/^[0-9a-f]{64}$/),
+    }),
+    raw: {
+      request: {
+        contentTypes: ['image/jpeg', 'image/png', 'image/webp'],
+        description: 'The image bytes',
+      },
+    },
+    responses: {
+      200: OkSchema,
+      400: ApiErrorSchema,
+      403: ApiErrorSchema,
+      413: ApiErrorSchema,
+      415: ApiErrorSchema,
+    },
+  },
+  {
+    operationId: 'adminChangePassword',
+    method: 'post',
+    path: '/admin/auth/change-password',
+    tag: 'Admin auth',
+    summary: 'Change the signed-in administrator’s own password (other sessions are revoked)',
+    auth: anyAdmin,
+    body: ChangePasswordRequestSchema,
+    responses: { 200: OkSchema, 400: ApiErrorSchema },
+  },
+  {
+    operationId: 'adminArchivePattern',
+    method: 'post',
+    path: '/admin/patterns/{id}/archive',
+    tag: 'Admin patterns',
+    summary: 'Archive: hidden from readers like a draft, kept with its history and readers’ notes',
+    auth: editors,
+    params: idParam,
+    responses: { 200: AdminPatternSchema },
+  },
+  {
+    operationId: 'adminGetSettings',
+    method: 'get',
+    path: '/admin/settings',
+    tag: 'Admin settings',
+    summary: 'Application settings',
+    auth: anyAdmin,
+    responses: { 200: AppSettingsSchema },
+  },
+  {
+    operationId: 'adminUpdateSettings',
+    method: 'patch',
+    path: '/admin/settings',
+    tag: 'Admin settings',
+    summary: 'Update application settings (owners only)',
+    auth: owners,
+    body: UpdateSettingsRequestSchema,
+    responses: { 200: AppSettingsSchema },
+  },
+  {
+    operationId: 'adminSetFeaturedPatterns',
+    method: 'put',
+    path: '/admin/featured-patterns',
+    tag: 'Admin settings',
+    summary:
+      'Replace the featured patterns shown on Home (published patterns only, at most 10, order kept)',
+    auth: editors,
+    body: SetFeaturedPatternsRequestSchema,
+    responses: { 200: AppSettingsSchema, 400: ApiErrorSchema },
+  },
+
+  // ── Contract update 3: My Notebook (private personal notes) ─────────────
+  {
+    operationId: 'listNotebookNotes',
+    method: 'get',
+    path: '/me/notebook/notes',
+    tag: 'Notebook',
+    summary:
+      'The signed-in reader’s notebook notes: pinned first, then ordered by the chosen sort. Search and filters are applied on the server',
+    auth: user,
+    query: NotebookListQuerySchema,
+    responses: { 200: NotebookNotePageSchema },
+  },
+  {
+    operationId: 'getNotebookSummary',
+    method: 'get',
+    path: '/me/notebook/summary',
+    tag: 'Notebook',
+    summary: 'Counts for the notebook screen (active, archived, pinned, completed, per category)',
+    auth: user,
+    responses: { 200: NotebookSummarySchema },
+  },
+  {
+    operationId: 'getNotebookNote',
+    method: 'get',
+    path: '/me/notebook/notes/{id}',
+    tag: 'Notebook',
+    summary: 'One note. Someone else’s note is a 404, never a 403',
+    auth: user,
+    params: idParam,
+    responses: { 200: NotebookNoteSchema, 404: ApiErrorSchema },
+  },
+  {
+    operationId: 'createNotebookNote',
+    method: 'post',
+    path: '/me/notebook/notes',
+    tag: 'Notebook',
+    summary:
+      'Create a note. A client-generated id makes retries and offline creation idempotent: an existing id of the same reader answers 200 with the stored note',
+    auth: user,
+    body: CreateNotebookNoteRequestSchema,
+    responses: { 200: NotebookNoteSchema, 201: NotebookNoteSchema, 400: ApiErrorSchema },
+  },
+  {
+    operationId: 'updateNotebookNote',
+    method: 'patch',
+    path: '/me/notebook/notes/{id}',
+    tag: 'Notebook',
+    summary:
+      'Partial update with optimistic concurrency (expectedUpdatedAt). Pin, complete, check items, set due date and reminder all go through here',
+    auth: user,
+    params: idParam,
+    body: UpdateNotebookNoteRequestSchema,
+    responses: {
+      200: NotebookNoteSchema,
+      400: ApiErrorSchema,
+      404: ApiErrorSchema,
+      409: ApiErrorSchema,
+    },
+  },
+  {
+    operationId: 'archiveNotebookNote',
+    method: 'post',
+    path: '/me/notebook/notes/{id}/archive',
+    tag: 'Notebook',
+    summary: 'Archive a note (hidden from the default list, kept, its reminder is paused)',
+    auth: user,
+    params: idParam,
+    responses: { 200: NotebookNoteSchema, 404: ApiErrorSchema },
+  },
+  {
+    operationId: 'restoreNotebookNote',
+    method: 'post',
+    path: '/me/notebook/notes/{id}/restore',
+    tag: 'Notebook',
+    summary: 'Restore an archived note (its reminder resumes when still in the future)',
+    auth: user,
+    params: idParam,
+    responses: { 200: NotebookNoteSchema, 404: ApiErrorSchema },
+  },
+  {
+    operationId: 'deleteNotebookNote',
+    method: 'delete',
+    path: '/me/notebook/notes/{id}',
+    tag: 'Notebook',
+    summary: 'Permanently delete a note and its linked reminder',
+    auth: user,
+    params: idParam,
+    responses: { 200: OkSchema, 404: ApiErrorSchema },
+  },
 ] as const satisfies readonly RouteDef[];
+
+/** Operations whose bodies are raw bytes; the Worker mounts these by hand. */
+export type RawOperationId = Extract<Routes[number], { raw: unknown }>['operationId'];
+/** Operations served by the JSON router. */
+export type JsonOperationId = Exclude<OperationId, RawOperationId>;
+export const RAW_OPERATION_IDS: readonly string[] = (routes as readonly RouteDef[])
+  .filter((r) => r.raw !== undefined)
+  .map((r) => r.operationId);
 
 export type Routes = typeof routes;
 export type OperationId = Routes[number]['operationId'];

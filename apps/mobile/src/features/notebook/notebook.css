@@ -1,0 +1,38 @@
+/*
+ * Small global helpers shared by the notebook form pieces (labels, native date/time/select inputs, inline errors).
+ * Tokens only; logical properties only.
+ */
+.nb-label {
+  color: var(--ag-ink2);
+  font-family: var(--ag-font-ui);
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.nb-native {
+  inline-size: 100%;
+  min-block-size: var(--ag-target);
+  padding-inline: 12px;
+  border: 1.5px solid var(--ag-line2);
+  border-radius: var(--ag-radius-md);
+  background: var(--ag-surf);
+  color: var(--ag-ink);
+  color-scheme: light dark;
+  font-family: var(--ag-font-ui);
+  font-size: 15px;
+}
+.nb-native:focus-visible {
+  outline: 3px solid var(--ag-pri);
+  outline-offset: 2px;
+}
+.nb-native[aria-invalid='true'] {
+  border-color: var(--ag-error);
+}
+
+.nb-error {
+  margin: 0;
+  color: var(--ag-error);
+  font-family: var(--ag-font-ui);
+  font-size: 12.5px;
+  font-weight: 600;
+}

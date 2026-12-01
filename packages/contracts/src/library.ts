@@ -174,6 +174,8 @@ export const ReminderSchema = named(
     date: z.iso.date().nullable(),
     timezone: z.string().min(1).max(64),
     enabled: z.boolean(),
+    /** Set when the reminder belongs to a notebook note; such reminders are managed through the note. */
+    notebookNoteId: IdSchema.nullable().optional(),
     createdAt: IsoDateTimeSchema,
   }),
 );
@@ -181,7 +183,7 @@ export type Reminder = z.infer<typeof ReminderSchema>;
 
 export const ReminderInputSchema = named(
   'ReminderInput',
-  ReminderSchema.omit({ id: true, createdAt: true }).superRefine((r, ctx) => {
+  ReminderSchema.omit({ id: true, createdAt: true, notebookNoteId: true }).superRefine((r, ctx) => {
     if (r.repeat === 'weekly' && r.weekdays.length === 0) {
       ctx.addIssue({ code: 'custom', path: ['weekdays'], message: 'Choose at least one weekday' });
     }

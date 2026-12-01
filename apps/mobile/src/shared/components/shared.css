@@ -1,0 +1,128 @@
+/*
+ * Rules shared by the reusable mobile pieces in this folder. Tokens only; logical properties only.
+ * Imported once from main.ts.
+ */
+
+/* Directional icons (chevrons, arrows) mirror in right-to-left languages. */
+html[dir='rtl'] .mb-flip {
+  transform: scaleX(-1);
+}
+
+/* Visually hidden text that stays available to assistive technology. */
+.mb-sr-only {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* 48px round icon button (back, bell, edit). */
+.mb-icon-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  inline-size: var(--ag-target);
+  block-size: var(--ag-target);
+  padding: 0;
+  border: 0;
+  border-radius: var(--ag-radius-pill);
+  background: transparent;
+  color: var(--ag-ink);
+  cursor: pointer;
+  flex: none;
+}
+.mb-icon-btn:active {
+  background: var(--ag-sunk);
+}
+
+/* Inline alert at the top of a form (wrong password, network error, …). */
+.mb-form-alert {
+  margin: 0;
+  padding: 12px 14px;
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--ag-error) 12%, var(--ag-surf));
+  color: var(--ag-error);
+  font-size: 13.5px;
+  font-weight: 600;
+}
+
+/* Neutral notice above a form ("your session ended"). */
+.mb-form-notice {
+  margin: 0;
+  padding: 12px 14px;
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--ag-info) 14%, var(--ag-surf));
+  color: var(--ag-ink);
+  font-size: 13.5px;
+  font-weight: 600;
+}
+
+/* Chips are 36px tall in the design; their tap area is stretched to the 48px target without changing the look. */
+.mb-chips .ag-chip {
+  position: relative;
+}
+.mb-chips .ag-chip::after {
+  content: '';
+  position: absolute;
+  inset-block: -6px;
+  inset-inline: 0;
+}
+
+/* Page scaffolding: every screen scrolls inside ion-content with the design's 20px page margin. */
+.mb-page-pad {
+  padding-inline: var(--ag-page-margin);
+}
+
+/* Photographs carry white labels on a dark scrim in every theme, so these two values are intentionally constant. */
+:root {
+  --ag-photo-scrim: color-mix(in srgb, black 70%, transparent);
+  --ag-photo-label: white;
+}
+
+/* Toasts */
+ion-toast.mb-toast {
+  --background: var(--ag-ink);
+  --color: var(--ag-bg);
+  --border-radius: var(--ag-radius-md);
+  --box-shadow: var(--ag-e2);
+  font-family: var(--ag-font-ui);
+  font-weight: 600;
+}
+ion-toast.mb-toast--error {
+  --background: var(--ag-error);
+  --color: var(--ag-onpri);
+}
+
+/* Bottom sheets (ion-modal with breakpoints) */
+ion-modal.mb-sheet {
+  --background: var(--ag-surf);
+  --border-radius: var(--ag-radius-xl) var(--ag-radius-xl) 0 0;
+  --box-shadow: var(--ag-e3);
+}
+ion-modal.mb-sheet::part(handle) {
+  background: var(--ag-line2);
+}
+
+/* Alerts (delete confirmation) */
+ion-alert.mb-alert {
+  --background: var(--ag-surf);
+  --ion-text-color: var(--ag-ink);
+  font-family: var(--ag-font-ui);
+}
+ion-alert.mb-alert .alert-button.mb-alert__danger {
+  color: var(--ag-error);
+  font-weight: 700;
+}
+
+/* Hide the page scrollbar: phones scroll by touch, and a desktop preview should not show a bar inside the app frame. */
+ion-content::part(scroll) {
+  scrollbar-width: none;
+}
+ion-content::part(scroll)::-webkit-scrollbar {
+  display: none;
+}

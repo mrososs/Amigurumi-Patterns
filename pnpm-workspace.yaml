@@ -2,7 +2,14 @@ packages:
   - 'apps/*'
   - 'packages/*'
   - 'tests/*'
+  - 'infrastructure/cloudflare/admin-proxy'
 
 # pnpm 10 blocks dependency lifecycle scripts unless allow-listed.
 onlyBuiltDependencies:
   - esbuild
+
+# @ionic/vue-router imports vue-router but does not declare it as a peer; without this its types resolve to `any`.
+packageExtensions:
+  '@ionic/vue-router':
+    peerDependencies:
+      vue-router: '^4.0.0 || ^5.0.0'

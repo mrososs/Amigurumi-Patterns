@@ -28,6 +28,9 @@ tags:
   - name: Admin notifications
   - name: Admin analytics
   - name: Admin advertising
+  - name: Media
+  - name: Admin settings
+  - name: Notebook
 paths:
   /config:
     get:
@@ -185,6 +188,12 @@ paths:
                 $ref: "#/components/schemas/ApiError"
         "401":
           description: Not authenticated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "409":
+          description: Conflict
           content:
             application/json:
               schema:
@@ -2943,6 +2952,13 @@ paths:
               - pending-confirmation
               - licence-check
               - blocked
+        - name: unused
+          in: query
+          required: false
+          schema:
+            type: string
+            enum:
+              - "true"
       responses:
         "200":
           description: OK
@@ -2964,6 +2980,170 @@ paths:
                 $ref: "#/components/schemas/ApiError"
         "403":
           description: Forbidden
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "429":
+          description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+  /admin/media/{id}:
+    get:
+      operationId: adminGetMedia
+      tags:
+        - Admin media
+      summary: One finished media asset by id, for the editor licence check and the media library (unfinished uploads are 404)
+      x-roles:
+        - owner
+        - editor
+        - analyst
+      security:
+        - adminCookie: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MediaAsset"
+        "400":
+          description: Validation failed
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "401":
+          description: Not authenticated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "403":
+          description: Forbidden
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "429":
+          description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+    patch:
+      operationId: adminUpdateMedia
+      tags:
+        - Admin media
+      summary: Edit alt text and licence status
+      x-roles:
+        - owner
+        - editor
+      security:
+        - adminCookie: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateMediaRequest"
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MediaAsset"
+        "400":
+          description: Validation failed
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "401":
+          description: Not authenticated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "403":
+          description: Forbidden
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "429":
+          description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+    delete:
+      operationId: adminDeleteMedia
+      tags:
+        - Admin media
+      summary: Delete an unused asset
+      x-roles:
+        - owner
+        - editor
+      security:
+        - adminCookie: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Ok"
+        "400":
+          description: Validation failed
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "401":
+          description: Not authenticated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "403":
+          description: Forbidden
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "409":
+          description: Conflict
           content:
             application/json:
               schema:
@@ -3085,115 +3265,6 @@ paths:
                 $ref: "#/components/schemas/ApiError"
         "422":
           description: Unprocessable content
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ApiError"
-        "429":
-          description: Rate limited
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ApiError"
-  /admin/media/{id}:
-    patch:
-      operationId: adminUpdateMedia
-      tags:
-        - Admin media
-      summary: Edit alt text and licence status
-      x-roles:
-        - owner
-        - editor
-      security:
-        - adminCookie: []
-      parameters:
-        - name: id
-          in: path
-          required: true
-          schema:
-            type: string
-            format: uuid
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: "#/components/schemas/UpdateMediaRequest"
-      responses:
-        "200":
-          description: OK
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/MediaAsset"
-        "400":
-          description: Validation failed
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ApiError"
-        "401":
-          description: Not authenticated
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ApiError"
-        "403":
-          description: Forbidden
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ApiError"
-        "429":
-          description: Rate limited
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ApiError"
-    delete:
-      operationId: adminDeleteMedia
-      tags:
-        - Admin media
-      summary: Delete an unused asset
-      x-roles:
-        - owner
-        - editor
-      security:
-        - adminCookie: []
-      parameters:
-        - name: id
-          in: path
-          required: true
-          schema:
-            type: string
-            format: uuid
-      responses:
-        "200":
-          description: OK
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/Ok"
-        "400":
-          description: Validation failed
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ApiError"
-        "401":
-          description: Not authenticated
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ApiError"
-        "403":
-          description: Forbidden
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ApiError"
-        "409":
-          description: Conflict
           content:
             application/json:
               schema:
@@ -3873,6 +3944,1078 @@ paths:
                 $ref: "#/components/schemas/ApiError"
         "403":
           description: Forbidden
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "429":
+          description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+  /auth/verify-email:
+    post:
+      operationId: verifyEmail
+      tags:
+        - Auth
+      summary: Verify an email address with the token from the emailed link
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/VerifyEmailRequest"
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Ok"
+        "400":
+          description: Validation failed
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "429":
+          description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+  /me/email-verification:
+    post:
+      operationId: resendVerification
+      tags:
+        - Profile
+      summary: Send a new verification email (rate limited; a no-op when already verified)
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Ok"
+        "400":
+          description: Validation failed
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "401":
+          description: Not authenticated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "403":
+          description: Forbidden
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "429":
+          description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+  /me/avatar:
+    put:
+      operationId: uploadMyAvatar
+      tags:
+        - Profile
+      summary: Upload or replace the reader avatar (JPEG, PNG or WebP, up to 2 MB). Metadata is stripped
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        description: The image bytes
+        content:
+          image/jpeg:
+            schema:
+              type: string
+              format: binary
+          image/png:
+            schema:
+              type: string
+              format: binary
+          image/webp:
+            schema:
+              type: string
+              format: binary
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/User"
+        "400":
+          description: Validation failed
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "401":
+          description: Not authenticated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "403":
+          description: Forbidden
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "413":
+          description: Payload too large
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "415":
+          description: Unsupported media type
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "422":
+          description: Unprocessable content
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "429":
+          description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+    get:
+      operationId: getMyAvatar
+      tags:
+        - Profile
+      summary: "The reader’s own avatar bytes. Private: never served to anyone else"
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: The image bytes
+          content:
+            image/jpeg:
+              schema:
+                type: string
+                format: binary
+            image/png:
+              schema:
+                type: string
+                format: binary
+            image/webp:
+              schema:
+                type: string
+                format: binary
+        "400":
+          description: Validation failed
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "401":
+          description: Not authenticated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "403":
+          description: Forbidden
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "429":
+          description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+    delete:
+      operationId: deleteMyAvatar
+      tags:
+        - Profile
+      summary: Remove the avatar
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/User"
+        "400":
+          description: Validation failed
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "401":
+          description: Not authenticated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "403":
+          description: Forbidden
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "429":
+          description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+  /media/{id}:
+    get:
+      operationId: getMedia
+      tags:
+        - Media
+      summary: Image bytes. Public only while the asset is used by a published pattern or a category cover; supports ETag / If-None-Match (304). Administrators can also read unpublished assets
+      security: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: The image bytes
+          content:
+            image/jpeg:
+              schema:
+                type: string
+                format: binary
+            image/png:
+              schema:
+                type: string
+                format: binary
+            image/webp:
+              schema:
+                type: string
+                format: binary
+        "304":
+          description: Response
+        "400":
+          description: Validation failed
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "429":
+          description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+  /admin/media/uploads/{id}/content:
+    put:
+      operationId: adminUploadMediaContent
+      tags:
+        - Admin media
+      summary: Send the image bytes to the one-time target returned by adminCreateMediaUpload. Authorised by the signed query, not by a cookie. Metadata (EXIF/GPS) is stripped before storage
+      security: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: expires
+          in: query
+          required: true
+          schema:
+            type: integer
+            minimum: -9007199254740991
+            maximum: 9007199254740991
+        - name: signature
+          in: query
+          required: true
+          schema:
+            type: string
+            pattern: ^[0-9a-f]{64}$
+      requestBody:
+        required: true
+        description: The image bytes
+        content:
+          image/jpeg:
+            schema:
+              type: string
+              format: binary
+          image/png:
+            schema:
+              type: string
+              format: binary
+          image/webp:
+            schema:
+              type: string
+              format: binary
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Ok"
+        "400":
+          description: Validation failed
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "403":
+          description: Forbidden
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "413":
+          description: Payload too large
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "415":
+          description: Unsupported media type
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "429":
+          description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+  /admin/auth/change-password:
+    post:
+      operationId: adminChangePassword
+      tags:
+        - Admin auth
+      summary: Change the signed-in administrator’s own password (other sessions are revoked)
+      x-roles:
+        - owner
+        - editor
+        - analyst
+      security:
+        - adminCookie: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ChangePasswordRequest"
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Ok"
+        "400":
+          description: Validation failed
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "401":
+          description: Not authenticated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "403":
+          description: Forbidden
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "429":
+          description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+  /admin/patterns/{id}/archive:
+    post:
+      operationId: adminArchivePattern
+      tags:
+        - Admin patterns
+      summary: "Archive: hidden from readers like a draft, kept with its history and readers’ notes"
+      x-roles:
+        - owner
+        - editor
+      security:
+        - adminCookie: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminPattern"
+        "400":
+          description: Validation failed
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "401":
+          description: Not authenticated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "403":
+          description: Forbidden
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "429":
+          description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+  /admin/settings:
+    get:
+      operationId: adminGetSettings
+      tags:
+        - Admin settings
+      summary: Application settings
+      x-roles:
+        - owner
+        - editor
+        - analyst
+      security:
+        - adminCookie: []
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AppSettings"
+        "400":
+          description: Validation failed
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "401":
+          description: Not authenticated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "403":
+          description: Forbidden
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "429":
+          description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+    patch:
+      operationId: adminUpdateSettings
+      tags:
+        - Admin settings
+      summary: Update application settings (owners only)
+      x-roles:
+        - owner
+      security:
+        - adminCookie: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateSettingsRequest"
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AppSettings"
+        "400":
+          description: Validation failed
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "401":
+          description: Not authenticated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "403":
+          description: Forbidden
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "429":
+          description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+  /admin/featured-patterns:
+    put:
+      operationId: adminSetFeaturedPatterns
+      tags:
+        - Admin settings
+      summary: Replace the featured patterns shown on Home (published patterns only, at most 10, order kept)
+      x-roles:
+        - owner
+        - editor
+      security:
+        - adminCookie: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SetFeaturedPatternsRequest"
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AppSettings"
+        "400":
+          description: Validation failed
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "401":
+          description: Not authenticated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "403":
+          description: Forbidden
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "429":
+          description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+  /me/notebook/notes:
+    get:
+      operationId: listNotebookNotes
+      tags:
+        - Notebook
+      summary: "The signed-in reader’s notebook notes: pinned first, then ordered by the chosen sort. Search and filters are applied on the server"
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: page
+          in: query
+          required: true
+          schema:
+            default: 1
+            type: integer
+            minimum: 1
+            maximum: 9007199254740991
+        - name: pageSize
+          in: query
+          required: true
+          schema:
+            default: 50
+            type: integer
+            minimum: 1
+            maximum: 100
+        - name: q
+          in: query
+          required: false
+          schema:
+            type: string
+            maxLength: 100
+        - name: category
+          in: query
+          required: false
+          schema:
+            type: string
+            enum:
+              - general
+              - orders
+              - deliveries
+              - shopping
+              - tools
+              - ideas
+        - name: type
+          in: query
+          required: false
+          schema:
+            type: string
+            enum:
+              - note
+              - checklist
+              - delivery
+              - shopping
+        - name: view
+          in: query
+          required: true
+          schema:
+            default: active
+            type: string
+            enum:
+              - active
+              - archived
+        - name: completed
+          in: query
+          required: false
+          schema:
+            type: string
+        - name: pinned
+          in: query
+          required: false
+          schema:
+            type: string
+        - name: sort
+          in: query
+          required: true
+          schema:
+            default: updated
+            type: string
+            enum:
+              - updated
+              - created
+              - due
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/NotebookNotePage"
+        "400":
+          description: Validation failed
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "401":
+          description: Not authenticated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "403":
+          description: Forbidden
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "429":
+          description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+    post:
+      operationId: createNotebookNote
+      tags:
+        - Notebook
+      summary: "Create a note. A client-generated id makes retries and offline creation idempotent: an existing id of the same reader answers 200 with the stored note"
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateNotebookNoteRequest"
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/NotebookNote"
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/NotebookNote"
+        "400":
+          description: Validation failed
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "401":
+          description: Not authenticated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "403":
+          description: Forbidden
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "429":
+          description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+  /me/notebook/summary:
+    get:
+      operationId: getNotebookSummary
+      tags:
+        - Notebook
+      summary: Counts for the notebook screen (active, archived, pinned, completed, per category)
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/NotebookSummary"
+        "400":
+          description: Validation failed
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "401":
+          description: Not authenticated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "403":
+          description: Forbidden
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "429":
+          description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+  /me/notebook/notes/{id}:
+    get:
+      operationId: getNotebookNote
+      tags:
+        - Notebook
+      summary: One note. Someone else’s note is a 404, never a 403
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/NotebookNote"
+        "400":
+          description: Validation failed
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "401":
+          description: Not authenticated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "403":
+          description: Forbidden
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "429":
+          description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+    patch:
+      operationId: updateNotebookNote
+      tags:
+        - Notebook
+      summary: Partial update with optimistic concurrency (expectedUpdatedAt). Pin, complete, check items, set due date and reminder all go through here
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateNotebookNoteRequest"
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/NotebookNote"
+        "400":
+          description: Validation failed
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "401":
+          description: Not authenticated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "403":
+          description: Forbidden
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "409":
+          description: Conflict
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "429":
+          description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+    delete:
+      operationId: deleteNotebookNote
+      tags:
+        - Notebook
+      summary: Permanently delete a note and its linked reminder
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Ok"
+        "400":
+          description: Validation failed
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "401":
+          description: Not authenticated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "403":
+          description: Forbidden
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "429":
+          description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+  /me/notebook/notes/{id}/archive:
+    post:
+      operationId: archiveNotebookNote
+      tags:
+        - Notebook
+      summary: Archive a note (hidden from the default list, kept, its reminder is paused)
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/NotebookNote"
+        "400":
+          description: Validation failed
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "401":
+          description: Not authenticated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "403":
+          description: Forbidden
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "429":
+          description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+  /me/notebook/notes/{id}/restore:
+    post:
+      operationId: restoreNotebookNote
+      tags:
+        - Notebook
+      summary: Restore an archived note (its reminder resumes when still in the future)
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/NotebookNote"
+        "400":
+          description: Validation failed
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "401":
+          description: Not authenticated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "403":
+          description: Forbidden
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "404":
+          description: Not found
           content:
             application/json:
               schema:
@@ -4684,10 +5827,7 @@ components:
         locale:
           $ref: "#/components/schemas/Locale"
         avatarMediaId:
-          anyOf:
-            - type: string
-              format: uuid
-            - type: "null"
+          type: "null"
       additionalProperties: false
     AdminLoginRequest:
       type: object
@@ -4747,6 +5887,31 @@ components:
       required:
         - admin
         - session
+      additionalProperties: false
+    VerifyEmailRequest:
+      type: object
+      properties:
+        token:
+          type: string
+          minLength: 20
+          maxLength: 512
+      required:
+        - token
+      additionalProperties: false
+    ChangePasswordRequest:
+      type: object
+      properties:
+        currentPassword:
+          type: string
+          minLength: 1
+          maxLength: 128
+        newPassword:
+          type: string
+          minLength: 10
+          maxLength: 128
+      required:
+        - currentPassword
+        - newPassword
       additionalProperties: false
     ManagedUser:
       type: object
@@ -4870,134 +6035,6 @@ components:
             - active
             - disabled
       additionalProperties: false
-    Category:
-      type: object
-      properties:
-        id:
-          type: string
-          format: uuid
-        slug:
-          type: string
-          minLength: 1
-          maxLength: 120
-          pattern: ^[\p{L}\p{N}]+(?:-[\p{L}\p{N}]+)*$
-        name:
-          $ref: "#/components/schemas/LocalizedText"
-        description:
-          anyOf:
-            - type: object
-              properties:
-                ar:
-                  type: string
-                  maxLength: 400
-                en:
-                  type: string
-                  maxLength: 400
-              required:
-                - ar
-                - en
-              additionalProperties: false
-            - type: "null"
-        coverMediaId:
-          anyOf:
-            - type: string
-              format: uuid
-            - type: "null"
-        sortOrder:
-          type: integer
-          minimum: 0
-          maximum: 9007199254740991
-        patternCount:
-          type: integer
-          minimum: 0
-          maximum: 9007199254740991
-      required:
-        - id
-        - slug
-        - name
-        - description
-        - coverMediaId
-        - sortOrder
-        - patternCount
-      additionalProperties: false
-    CategoryInput:
-      type: object
-      properties:
-        slug:
-          type: string
-          minLength: 1
-          maxLength: 120
-          pattern: ^[\p{L}\p{N}]+(?:-[\p{L}\p{N}]+)*$
-        name:
-          $ref: "#/components/schemas/LocalizedText"
-        description:
-          anyOf:
-            - type: object
-              properties:
-                ar:
-                  type: string
-                  maxLength: 400
-                en:
-                  type: string
-                  maxLength: 400
-              required:
-                - ar
-                - en
-              additionalProperties: false
-            - type: "null"
-        coverMediaId:
-          anyOf:
-            - type: string
-              format: uuid
-            - type: "null"
-        sortOrder:
-          type: integer
-          minimum: 0
-          maximum: 9007199254740991
-      required:
-        - slug
-        - name
-        - description
-        - coverMediaId
-        - sortOrder
-      additionalProperties: false
-    Tag:
-      type: object
-      properties:
-        id:
-          type: string
-          format: uuid
-        slug:
-          type: string
-          minLength: 1
-          maxLength: 120
-          pattern: ^[\p{L}\p{N}]+(?:-[\p{L}\p{N}]+)*$
-        name:
-          $ref: "#/components/schemas/LocalizedText"
-        patternCount:
-          type: integer
-          minimum: 0
-          maximum: 9007199254740991
-      required:
-        - id
-        - slug
-        - name
-        - patternCount
-      additionalProperties: false
-    TagInput:
-      type: object
-      properties:
-        slug:
-          type: string
-          minLength: 1
-          maxLength: 120
-          pattern: ^[\p{L}\p{N}]+(?:-[\p{L}\p{N}]+)*$
-        name:
-          $ref: "#/components/schemas/LocalizedText"
-      required:
-        - slug
-        - name
-      additionalProperties: false
     MediaRef:
       type: object
       properties:
@@ -5036,6 +6073,13 @@ components:
             - type: "null"
         altText:
           $ref: "#/components/schemas/PartialLocalizedText"
+        licenseStatus:
+          type: string
+          enum:
+            - confirmed
+            - pending-confirmation
+            - licence-check
+            - blocked
       required:
         - id
         - width
@@ -5257,6 +6301,138 @@ components:
         licenseNotes:
           type: string
           maxLength: 500
+      additionalProperties: false
+    Category:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        slug:
+          type: string
+          minLength: 1
+          maxLength: 120
+          pattern: ^[\p{L}\p{N}]+(?:-[\p{L}\p{N}]+)*$
+        name:
+          $ref: "#/components/schemas/LocalizedText"
+        description:
+          anyOf:
+            - type: object
+              properties:
+                ar:
+                  type: string
+                  maxLength: 400
+                en:
+                  type: string
+                  maxLength: 400
+              required:
+                - ar
+                - en
+              additionalProperties: false
+            - type: "null"
+        coverMediaId:
+          anyOf:
+            - type: string
+              format: uuid
+            - type: "null"
+        cover:
+          anyOf:
+            - $ref: "#/components/schemas/MediaRef"
+            - type: "null"
+        sortOrder:
+          type: integer
+          minimum: 0
+          maximum: 9007199254740991
+        patternCount:
+          type: integer
+          minimum: 0
+          maximum: 9007199254740991
+      required:
+        - id
+        - slug
+        - name
+        - description
+        - coverMediaId
+        - sortOrder
+        - patternCount
+      additionalProperties: false
+    CategoryInput:
+      type: object
+      properties:
+        slug:
+          type: string
+          minLength: 1
+          maxLength: 120
+          pattern: ^[\p{L}\p{N}]+(?:-[\p{L}\p{N}]+)*$
+        name:
+          $ref: "#/components/schemas/LocalizedText"
+        description:
+          anyOf:
+            - type: object
+              properties:
+                ar:
+                  type: string
+                  maxLength: 400
+                en:
+                  type: string
+                  maxLength: 400
+              required:
+                - ar
+                - en
+              additionalProperties: false
+            - type: "null"
+        coverMediaId:
+          anyOf:
+            - type: string
+              format: uuid
+            - type: "null"
+        sortOrder:
+          type: integer
+          minimum: 0
+          maximum: 9007199254740991
+      required:
+        - slug
+        - name
+        - description
+        - coverMediaId
+        - sortOrder
+      additionalProperties: false
+    Tag:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        slug:
+          type: string
+          minLength: 1
+          maxLength: 120
+          pattern: ^[\p{L}\p{N}]+(?:-[\p{L}\p{N}]+)*$
+        name:
+          $ref: "#/components/schemas/LocalizedText"
+        patternCount:
+          type: integer
+          minimum: 0
+          maximum: 9007199254740991
+      required:
+        - id
+        - slug
+        - name
+        - patternCount
+      additionalProperties: false
+    TagInput:
+      type: object
+      properties:
+        slug:
+          type: string
+          minLength: 1
+          maxLength: 120
+          pattern: ^[\p{L}\p{N}]+(?:-[\p{L}\p{N}]+)*$
+        name:
+          $ref: "#/components/schemas/LocalizedText"
+      required:
+        - slug
+        - name
       additionalProperties: false
     PatternSummary:
       type: object
@@ -5498,6 +6674,8 @@ components:
             format: uuid
           additionalProperties:
             $ref: "#/components/schemas/MediaRef"
+        favorited:
+          type: boolean
       required:
         - id
         - slug
@@ -6442,6 +7620,11 @@ components:
           maxLength: 64
         enabled:
           type: boolean
+        notebookNoteId:
+          anyOf:
+            - type: string
+              format: uuid
+            - type: "null"
         createdAt:
           type: string
           format: date-time
@@ -7043,6 +8226,401 @@ components:
       required:
         - items
         - isSampleData
+      additionalProperties: false
+    AppSettings:
+      type: object
+      properties:
+        featuredPatternIds:
+          maxItems: 10
+          type: array
+          items:
+            type: string
+            format: uuid
+        minSupportedAppVersion:
+          type: string
+          pattern: ^\d+\.\d+\.\d+$
+        voiceReaderEnabled:
+          type: boolean
+        updatedAt:
+          anyOf:
+            - type: string
+              format: date-time
+              pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z|([+-](?:[01]\d|2[0-3]):[0-5]\d)))$
+            - type: "null"
+      required:
+        - featuredPatternIds
+        - minSupportedAppVersion
+        - voiceReaderEnabled
+        - updatedAt
+      additionalProperties: false
+    UpdateSettingsRequest:
+      type: object
+      properties:
+        minSupportedAppVersion:
+          type: string
+          pattern: ^\d+\.\d+\.\d+$
+        voiceReaderEnabled:
+          type: boolean
+      additionalProperties: false
+    SetFeaturedPatternsRequest:
+      type: object
+      properties:
+        patternIds:
+          maxItems: 10
+          type: array
+          items:
+            type: string
+            format: uuid
+      required:
+        - patternIds
+      additionalProperties: false
+    NotebookCategory:
+      type: string
+      enum:
+        - general
+        - orders
+        - deliveries
+        - shopping
+        - tools
+        - ideas
+    NotebookNoteType:
+      type: string
+      enum:
+        - note
+        - checklist
+        - delivery
+        - shopping
+    NotebookColor:
+      type: string
+      enum:
+        - default
+        - yellow
+        - pink
+        - green
+        - blue
+        - lilac
+    ChecklistItem:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        text:
+          type: string
+          minLength: 1
+          maxLength: 200
+        done:
+          type: boolean
+        quantity:
+          anyOf:
+            - type: string
+              maxLength: 40
+            - type: "null"
+      required:
+        - id
+        - text
+        - done
+        - quantity
+      additionalProperties: false
+    NotebookReminder:
+      type: object
+      properties:
+        date:
+          type: string
+          format: date
+          pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))$
+        time:
+          type: string
+          pattern: ^([01]\d|2[0-3]):[0-5]\d$
+        timezone:
+          type: string
+          minLength: 1
+          maxLength: 64
+      required:
+        - date
+        - time
+        - timezone
+      additionalProperties: false
+    NotebookNote:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        type:
+          $ref: "#/components/schemas/NotebookNoteType"
+        title:
+          type: string
+          maxLength: 120
+        body:
+          type: string
+          maxLength: 10000
+        items:
+          maxItems: 100
+          type: array
+          items:
+            $ref: "#/components/schemas/ChecklistItem"
+        customerName:
+          anyOf:
+            - type: string
+              maxLength: 80
+            - type: "null"
+        category:
+          $ref: "#/components/schemas/NotebookCategory"
+        color:
+          $ref: "#/components/schemas/NotebookColor"
+        pinned:
+          type: boolean
+        dueDate:
+          anyOf:
+            - type: string
+              format: date
+              pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))$
+            - type: "null"
+        reminder:
+          anyOf:
+            - $ref: "#/components/schemas/NotebookReminder"
+            - type: "null"
+        completed:
+          type: boolean
+        completedAt:
+          anyOf:
+            - type: string
+              format: date-time
+              pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z|([+-](?:[01]\d|2[0-3]):[0-5]\d)))$
+            - type: "null"
+        archivedAt:
+          anyOf:
+            - type: string
+              format: date-time
+              pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z|([+-](?:[01]\d|2[0-3]):[0-5]\d)))$
+            - type: "null"
+        createdAt:
+          type: string
+          format: date-time
+          pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z|([+-](?:[01]\d|2[0-3]):[0-5]\d)))$
+        updatedAt:
+          type: string
+          format: date-time
+          pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z|([+-](?:[01]\d|2[0-3]):[0-5]\d)))$
+      required:
+        - id
+        - type
+        - title
+        - body
+        - items
+        - customerName
+        - category
+        - color
+        - pinned
+        - dueDate
+        - reminder
+        - completed
+        - completedAt
+        - archivedAt
+        - createdAt
+        - updatedAt
+      additionalProperties: false
+    CreateNotebookNoteRequest:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        type:
+          default: note
+          $ref: "#/components/schemas/NotebookNoteType"
+        title:
+          default: ""
+          type: string
+          maxLength: 120
+        body:
+          default: ""
+          type: string
+          maxLength: 10000
+        items:
+          default: []
+          maxItems: 100
+          type: array
+          items:
+            $ref: "#/components/schemas/ChecklistItem"
+        customerName:
+          default: null
+          anyOf:
+            - type: string
+              maxLength: 80
+            - type: "null"
+        category:
+          default: general
+          $ref: "#/components/schemas/NotebookCategory"
+        color:
+          default: default
+          $ref: "#/components/schemas/NotebookColor"
+        pinned:
+          default: false
+          type: boolean
+        dueDate:
+          default: null
+          anyOf:
+            - type: string
+              format: date
+              pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))$
+            - type: "null"
+        reminder:
+          default: null
+          anyOf:
+            - $ref: "#/components/schemas/NotebookReminder"
+            - type: "null"
+        completed:
+          default: false
+          type: boolean
+      required:
+        - type
+        - title
+        - body
+        - items
+        - customerName
+        - category
+        - color
+        - pinned
+        - dueDate
+        - reminder
+        - completed
+      additionalProperties: false
+    UpdateNotebookNoteRequest:
+      type: object
+      properties:
+        type:
+          $ref: "#/components/schemas/NotebookNoteType"
+        title:
+          type: string
+          maxLength: 120
+        body:
+          type: string
+          maxLength: 10000
+        items:
+          maxItems: 100
+          type: array
+          items:
+            $ref: "#/components/schemas/ChecklistItem"
+        customerName:
+          anyOf:
+            - type: string
+              maxLength: 80
+            - type: "null"
+        category:
+          $ref: "#/components/schemas/NotebookCategory"
+        color:
+          $ref: "#/components/schemas/NotebookColor"
+        pinned:
+          type: boolean
+        dueDate:
+          anyOf:
+            - type: string
+              format: date
+              pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))$
+            - type: "null"
+        reminder:
+          anyOf:
+            - $ref: "#/components/schemas/NotebookReminder"
+            - type: "null"
+        completed:
+          type: boolean
+        expectedUpdatedAt:
+          type: string
+          format: date-time
+          pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z|([+-](?:[01]\d|2[0-3]):[0-5]\d)))$
+      required:
+        - expectedUpdatedAt
+      additionalProperties: false
+    NotebookNotePage:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/NotebookNote"
+        page:
+          type: integer
+          minimum: 1
+          maximum: 9007199254740991
+        pageSize:
+          type: integer
+          minimum: 1
+          maximum: 100
+        total:
+          type: integer
+          minimum: 0
+          maximum: 9007199254740991
+        hasMore:
+          type: boolean
+      required:
+        - items
+        - page
+        - pageSize
+        - total
+        - hasMore
+      additionalProperties: false
+    NotebookSummary:
+      type: object
+      properties:
+        active:
+          type: integer
+          minimum: 0
+          maximum: 9007199254740991
+        archived:
+          type: integer
+          minimum: 0
+          maximum: 9007199254740991
+        pinned:
+          type: integer
+          minimum: 0
+          maximum: 9007199254740991
+        completed:
+          type: integer
+          minimum: 0
+          maximum: 9007199254740991
+        byCategory:
+          type: object
+          properties:
+            general:
+              type: integer
+              minimum: 0
+              maximum: 9007199254740991
+            orders:
+              type: integer
+              minimum: 0
+              maximum: 9007199254740991
+            deliveries:
+              type: integer
+              minimum: 0
+              maximum: 9007199254740991
+            shopping:
+              type: integer
+              minimum: 0
+              maximum: 9007199254740991
+            tools:
+              type: integer
+              minimum: 0
+              maximum: 9007199254740991
+            ideas:
+              type: integer
+              minimum: 0
+              maximum: 9007199254740991
+          required:
+            - general
+            - orders
+            - deliveries
+            - shopping
+            - tools
+            - ideas
+          additionalProperties: false
+      required:
+        - active
+        - archived
+        - pinned
+        - completed
+        - byCategory
       additionalProperties: false
     AdminUserList:
       type: object
