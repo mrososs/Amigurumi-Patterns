@@ -20,8 +20,8 @@ const res = join(app, 'src/main/res');
 
 if (!existsSync(android)) throw new Error('Run `pnpm exec cap add android` in apps/mobile first.');
 
-const VERSION_NAME = process.env.AMG_VERSION_NAME ?? '0.9.0-demo';
-const VERSION_CODE = process.env.AMG_VERSION_CODE ?? '1';
+const VERSION_NAME = process.env.AMG_VERSION_NAME ?? '0.9.1-demo';
+const VERSION_CODE = process.env.AMG_VERSION_CODE ?? '2';
 
 function edit(file, transform) {
   const before = readFileSync(file, 'utf8');

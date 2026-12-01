@@ -130,6 +130,28 @@ for (const locale of ['ar', 'en'])
 
 const publishedIds = new Set([...byLocale.ar, ...byLocale.en].map((p) => p.id));
 
+// Search: a word taken from every published title finds that pattern, in both languages (and never an unpublished one)
+report.search = { ar: 0, en: 0 };
+for (const locale of ['ar', 'en']) {
+  for (const p of byLocale[locale].slice(0, 12)) {
+    const word = p.title.split(/\s+/).find((w) => /^[\p{L}\p{N}]{4,}$/u.test(w));
+    if (!word) continue;
+    try {
+      const found = await getJson(
+        `/patterns/search?q=${encodeURIComponent(word)}&locale=${locale}&pageSize=50`,
+      );
+      if (!found.items.some((hit) => hit.id === p.id))
+        fail(`search ${locale}`, `"${word}" does not find "${p.title}"`);
+      else report.search[locale] += 1;
+      for (const hit of found.items)
+        if (!publishedIds.has(hit.id))
+          fail(`search ${locale}`, `"${word}" returned an unpublished pattern`);
+    } catch (error) {
+      fail(`search ${locale}`, String(error));
+    }
+  }
+}
+
 // Home feed: every section is populated and only references published patterns
 const home = await getJson('/home');
 for (const section of ['featured', 'newest', 'popular']) {

@@ -12,8 +12,10 @@
 param(
   [string]$ToolsDir = 'D:\tools',
   [string]$ApiUrl = 'https://amigurumi-api-staging.amigurumi-patterns.workers.dev',
-  [string]$VersionName = '0.9.0-demo',
-  [string]$VersionCode = '1'
+  [string]$VersionName = '0.9.1-demo',
+  [string]$VersionCode = '2',
+  # where the finished APK is copied; default: client-demo\ at the repository root (git-ignored)
+  [string]$OutDir = ''
 )
 $ErrorActionPreference = 'Stop'
 $mobile = Split-Path -Parent $PSScriptRoot
@@ -74,7 +76,7 @@ finally { Pop-Location }
 
 Write-Host '== 5/5 copy and verify'
 $built = Join-Path $android 'app\build\outputs\apk\release\app-release.apk'
-$outDir = Join-Path $repo 'client-demo'
+$outDir = if ($OutDir) { $OutDir } else { Join-Path $repo 'client-demo' }
 New-Item -ItemType Directory -Force $outDir | Out-Null
 $target = Join-Path $outDir 'Amigurumi-Client-Demo.apk'
 Copy-Item $built $target -Force
